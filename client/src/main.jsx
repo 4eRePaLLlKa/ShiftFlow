@@ -1,3 +1,4 @@
+import Auth from './Auth.jsx'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import './style.css'
@@ -26,12 +27,7 @@ function App() {
   }, [])
   const visible = shifts?.filter(s => !filter || s.duration === filter)
   return <main className="min-h-screen bg-slate-50 text-slate-900">
-    <header className="bg-slate-950 text-white">
-      <div className="mx-auto flex max-w-4xl items-center justify-between p-6">
-        <b className="text-xl">Shift<span className="text-teal-300">Flow</span></b>
-        <span className="text-sm">Склад · 24/7</span>
-      </div>
-    </header>
+
     <section className="mx-auto max-w-4xl px-6 py-12">
       <h1 className="text-3xl font-bold tracking-tight">Шаблони змін</h1>
       <div className="my-6 flex gap-2">{[0,8,12].map(n =>
@@ -48,4 +44,4 @@ function App() {
   </main>
 }
 
-createRoot(document.getElementById('root')).render(<App />)
+createRoot(document.getElementById('root')).render(<Auth><App /></Auth>)

@@ -1,4 +1,5 @@
 generator client {
+  output = "../generated/client"
   provider = "prisma-client-js"
 }
 datasource db {
@@ -11,4 +12,17 @@ model ShiftTemplate {
   name String @unique
   startHour Int
   duration Int
+}
+
+enum Role {
+  ADMIN
+  EMPLOYEE
+}
+
+model User {
+  id Int @id @default(autoincrement())
+  email String @unique
+  passwordHash String
+  role Role @default(EMPLOYEE)
+  sessionVersion Int @default(0)
 }

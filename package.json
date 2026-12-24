@@ -13,7 +13,8 @@
     "db:generate": "npm run generate -w server",
     "db:migrate": "npm run migrate -w server",
     "db:start": "node docs/db.mjs start",
-    "db:stop": "node docs/db.mjs stop"
+    "db:stop": "node docs/db.mjs stop",
+    "auth:demo": "node --env-file=server/.env server/src/demo.js"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"
