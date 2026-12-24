@@ -1,5 +1,5 @@
 generator client {
-  output = "../generated/client"
+  output = "../generated/db"
   provider = "prisma-client-js"
 }
 datasource db {
@@ -24,5 +24,8 @@ model User {
   email String @unique
   passwordHash String
   role Role @default(EMPLOYEE)
+  fullName String?
+  position String?
+  active Boolean @default(true)
   sessionVersion Int @default(0)
 }

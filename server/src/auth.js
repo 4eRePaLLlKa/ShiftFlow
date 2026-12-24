@@ -30,7 +30,7 @@ export function auth(db, secret) {
       return res.status(400).json({ error: 'Перевірте пошту та пароль.' })
     const user = await db.user.findUnique({ where: { email: email.trim().toLowerCase() } })
     const match = await bcrypt.compare(password, user?.passwordHash ?? dummyHash)
-    if (!user || !match) return res.status(401).json({ error: 'Неправильна пошта або пароль.' })
+    if (!user?.active || !match) return res.status(401).json({ error: 'Неправильна пошта або пароль.' })
     const token = jwt.sign({ id: user.id, version: user.sessionVersion }, secret, { expiresIn: '8h' })
     res.cookie(cookie, token, { ...options, maxAge: 8 * 3600_000 }).json(profile(user))
   })
@@ -43,7 +43,7 @@ export function auth(db, secret) {
       return res.status(401).json({ error: 'Увійдіть в обліковий запис.' })
     }
     const user = await db.user.findUnique({ where: { id: claims.id } })
-    if (!user || user.sessionVersion !== claims.version)
+    if (!user?.active || user.sessionVersion !== claims.version)
       return res.status(401).json({ error: 'Сеанс завершено. Увійдіть повторно.' })
     req.user = user
     next()

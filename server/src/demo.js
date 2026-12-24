@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { appendFileSync } from 'node:fs'
 import bcrypt from 'bcryptjs'
-import { PrismaClient } from '../generated/client/index.js'
+import { PrismaClient } from '../generated/db/index.js'
 
 const db = new PrismaClient()
 try {

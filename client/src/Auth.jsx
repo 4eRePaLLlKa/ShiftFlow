@@ -1,3 +1,4 @@
+import Admin from './Admin.jsx'
 import { useEffect, useState } from 'react'
 
 async function request(path, body) {
@@ -62,6 +63,8 @@ export default function Auth({ children }) {
   }
 
   const message = error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>
+  if (user?.role === 'ADMIN' && !changing) return <Admin user={user} message={message}
+    change={() => {setChanging(true); setError('')}} logout={() => submit('logout', {})}>{children}</Admin>
   if (user && !changing) return <>
     <nav className="bg-slate-950 text-white">
       <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-4 p-6 text-sm">

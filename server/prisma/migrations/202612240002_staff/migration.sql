@@ -1,0 +1,4 @@
+ALTER TABLE "User"
+  ADD COLUMN "fullName" TEXT,
+  ADD COLUMN "position" TEXT,
+  ADD COLUMN "active" BOOLEAN NOT NULL DEFAULT TRUE;

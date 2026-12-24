@@ -26,10 +26,7 @@ function App() {
     }).then(setShifts).catch(() => setError(true))
   }, [])
   const visible = shifts?.filter(s => !filter || s.duration === filter)
-  return <main className="min-h-screen bg-slate-50 text-slate-900">
-
-    <section className="mx-auto max-w-4xl px-6 py-12">
-      <h1 className="text-3xl font-bold tracking-tight">Шаблони змін</h1>
+  return <section>
       <div className="my-6 flex gap-2">{[0,8,12].map(n =>
         <button key={n} aria-pressed={filter === n} onClick={() => setFilter(n)}
           className="cursor-pointer rounded-lg bg-white px-4 py-2 ring-1 ring-slate-200 aria-pressed:bg-teal-800 aria-pressed:text-white">
@@ -41,7 +38,6 @@ function App() {
           {visible.map(s => <ShiftRow key={s.id} shift={s} />)}
         </ul>}
     </section>
-  </main>
 }
 
 createRoot(document.getElementById('root')).render(<Auth><App /></Auth>)

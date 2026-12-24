@@ -6,7 +6,7 @@ import bcrypt from 'bcryptjs'
 import { auth, adminOnly } from './auth.js'
 
 test('Login, roles, password change and session revocation', async t => {
-  const user = { id: 1, email: 'test@example.test', role: 'EMPLOYEE',
+  const user = { id: 1, active: true, email: 'test@example.test', role: 'EMPLOYEE',
     passwordHash: await bcrypt.hash('initial-password', 4), sessionVersion: 0 }
   const db = { user: {
     findUnique: async () => ({ ...user }),

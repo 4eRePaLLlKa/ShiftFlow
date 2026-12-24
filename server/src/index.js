@@ -1,13 +1,15 @@
+import { staff } from './staff.js'
 import { auth, adminOnly } from './auth.js'
 process.loadEnvFile(new URL('../.env', import.meta.url))
 import express from 'express'
-import { PrismaClient } from '../generated/client/index.js'
+import { PrismaClient } from '../generated/db/index.js'
 import { fileURLToPath } from 'node:url'
 import { withEndTime } from './shift.js'
 
 const db = new PrismaClient()
 const app = express()
 app.use('/api', auth(db, process.env.JWT_SECRET))
+app.use('/api/employees', staff(db))
 app.get('/api/shifts', adminOnly, async (req, res) => {
   try {
     const shifts = await db.shiftTemplate.findMany({ orderBy: { id: 'asc' } })
