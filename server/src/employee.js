@@ -1,0 +1,68 @@
+import express from 'express'
+import { withEndTime } from './shift.js'
+
+const pad = n => String(n).padStart(2, '0')
+const clock = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Kyiv', year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+})
+const now = () => clock.format(new Date())
+const columns = { daysOff: true, duration: true, period: true }
+
+export function validPreference(month, data, today) {
+  const [y, m] = month.split('-').map(Number)
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  const { daysOff, duration, period } = data ?? {}
+  return month >= today.slice(0,7) && Array.isArray(daysOff) &&
+    daysOff.length === new Set(daysOff).size &&
+    daysOff.every(day => Number.isInteger(day) && day >= 1 && day <= last) &&
+    [null, 8, 12].includes(duration) && ['ANY','DAY','NIGHT'].includes(period)
+}
+
+function formatShift(month, {day, template}) {
+  return { ...withEndTime(template), date: month + '-' + pad(day), day }
+}
+
+export function employee(db) {
+  const router = express.Router()
+  router.use('/:month', (req, res, next) => {
+    if (req.user.role !== 'EMPLOYEE') return res.sendStatus(403)
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(req.params.month)) return res.sendStatus(400)
+    next()
+  })
+  router.get('/:month', async (req, res) => {
+    const { id: userId, fullName, position } = req.user
+    const { month } = req.params
+    const time = now()
+    const [preference, schedule, upcoming] = await Promise.all([
+      db.preference.findUnique({where: {userId_month: {userId, month}}, select: columns}),
+      db.schedule.findFirst({where: {userId, month, published:true},
+        include: {assignments: {include: {template:true}, orderBy: {day:'asc'}}}}),
+      db.assignment.findFirst({
+        where: {schedule: {userId, published:true}, OR: [
+          { schedule: {month: {gt:time.slice(0,7)}} },
+          { schedule: {month: time.slice(0,7)}, day: {gt:Number(time.slice(8,10))} },
+          { schedule: {month: time.slice(0,7)}, day:Number(time.slice(8,10)),
+            template: {startHour: {gt:Number(time.slice(11,13))}} }
+        ]},
+        orderBy: [{schedule: {month:'asc'}}, {day:'asc'}],
+        include: {template:true, schedule:true}
+      })
+    ])
+    res.json({ fullName, position, preference, today: time.slice(0,10),
+      shifts: schedule ? schedule.assignments.map(a => formatShift(month,a)) : null,
+      next: upcoming ? formatShift(upcoming.schedule.month, upcoming) : null })
+  })
+  router.put('/:month', async (req, res) => {
+    const userId = req.user.id
+    const month = req.params.month
+    if (!validPreference(month, req.body, now()))
+      return res.status(400).json({error:'Перевірте дати, період та тривалість зміни.'})
+    const { daysOff, duration, period } = req.body
+    const data = {daysOff:daysOff.sort((a,b) => a-b), duration, period}
+    res.json(await db.preference.upsert({where: {userId_month:{userId,month}},
+      create:{userId,month,...data}, update:data, select:columns}))
+  })
+  router.use((err, req, res, next) => res.status(500).json({error:'Помилка роботи з базою даних.'}))
+  return router
+}

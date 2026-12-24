@@ -1,3 +1,4 @@
+import Employee from './Employee.jsx'
 import Admin from './Admin.jsx'
 import { useEffect, useState } from 'react'
 
@@ -65,18 +66,8 @@ export default function Auth({ children }) {
   const message = error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{error}</p>
   if (user?.role === 'ADMIN' && !changing) return <Admin user={user} message={message}
     change={() => {setChanging(true); setError('')}} logout={() => submit('logout', {})}>{children}</Admin>
-  if (user && !changing) return <>
-    <nav className="bg-slate-950 text-white">
-      <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-4 p-6 text-sm">
-        <b className="mr-auto text-xl">Shift<span className="text-teal-300">Flow</span></b>
-        <div className="break-all">{user.email}<div className="text-teal-300">{user.role === 'ADMIN' ? 'Адміністратор' : 'Працівник'}</div></div>
-        <button disabled={busy} onClick={() => {setChanging(true); setError('')}}>Змінити пароль</button>
-        <button disabled={busy} onClick={() => submit('logout', {})} className="rounded-lg border border-slate-600 px-4 py-2">Вийти з усіх пристроїв</button>
-        {message}
-      </div>
-    </nav>
-    {user.role === 'ADMIN' ? children : <p className="mx-auto max-w-4xl p-6">Ви увійшли як працівник. Шаблони змін доступні адміністратору.</p>}
-  </>
+  if (user && !changing) return <Employee key={user.email} user={user} message={message}
+    change={() => {setChanging(true); setError('')}} logout={() => submit('logout', {})}/>
 
   return <main className="grid min-h-dvh place-items-center bg-slate-100 p-5">
     <div className="grid w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-xl md:grid-cols-[4fr_5fr]">

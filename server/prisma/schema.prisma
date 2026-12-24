@@ -1,5 +1,5 @@
 generator client {
-  output = "../generated/db"
+  output = "../generated/prisma"
   provider = "prisma-client-js"
 }
 datasource db {
@@ -10,6 +10,7 @@ datasource db {
 model ShiftTemplate {
   id Int @id @default(autoincrement())
   name String @unique
+  assignments Assignment[]
   startHour Int
   duration Int
 }
@@ -27,5 +28,36 @@ model User {
   fullName String?
   position String?
   active Boolean @default(true)
+  preferences Preference[]
+  schedules Schedule[]
   sessionVersion Int @default(0)
+}
+
+model Preference {
+  userId Int
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month String
+  daysOff Int[]
+  duration Int?
+  period String
+  @@id([userId, month])
+}
+
+model Schedule {
+  id Int @id @default(autoincrement())
+  userId Int
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  month String
+  published Boolean @default(false)
+  assignments Assignment[]
+  @@unique([userId, month])
+}
+
+model Assignment {
+  scheduleId Int
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  day Int
+  templateId Int
+  template ShiftTemplate @relation(fields: [templateId], references: [id])
+  @@id([scheduleId, day])
 }
