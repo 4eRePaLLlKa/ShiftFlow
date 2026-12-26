@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { LayoutDashboard, Users, Clock3, UserPlus, Pencil, Search, X, KeyRound, LogOut, Warehouse, UserCheck, UserMinus, ArrowRight } from 'lucide-react'
 
-const pages = [['Огляд', LayoutDashboard], ['Працівники', Users], ['Шаблони змін', Clock3]]
+import { CalendarHeart } from 'lucide-react'
+import Preferences from './Preferences.jsx'
+
+const pages = [['Огляд', LayoutDashboard], ['Працівники', Users], ['Шаблони змін', Clock3], ['Побажання', CalendarHeart]]
 const primary = 'inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
 const panel = 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-6'
 const field = 'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-teal-600'
@@ -117,9 +120,9 @@ export default function Admin({ user, change, logout, message, children }) {
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div><div className="mb-2 text-xs font-semibold uppercase tracking-widest text-teal-700">Склад · 24/7</div>
           <h1 className="text-3xl font-bold tracking-tight">{pages[page][0]}</h1></div>
-        {page !== 2 && <button className={primary} disabled={!data} onClick={() => setEditor({ person: {} })}><UserPlus size={18}/>Додати працівника</button>}
+        {page < 2 && <button className={primary} disabled={!data} onClick={() => setEditor({ person: {} })}><UserPlus size={18}/>Додати працівника</button>}
       </header>
-      {page === 2 ? children : error ? <p>{error} <button onClick={load}>Повторити</button></p> : !data ? <p>Завантаження…</p> : page === 0 ? <>
+      {page === 3 ? <Preferences/> : page === 2 ? children : error ? <p>{error} <button onClick={load}>Повторити</button></p> : !data ? <p>Завантаження…</p> : page === 0 ? <>
         <div className="grid gap-4 sm:grid-cols-3">
           <Metric title="Усього працівників" count={people.length} icon={Users} color="bg-indigo-50 text-indigo-700"/>
           <Metric title="Активні" count={active.length} icon={UserCheck} color="bg-teal-50 text-teal-700"/>

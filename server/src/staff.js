@@ -9,6 +9,22 @@ const clean = value => typeof value === 'string' ? value.trim() : ''
 export function staff(db) {
   const router = express.Router()
   router.use(adminOnly)
+  router.get('/preferences/:month', async (req, res) => {
+    const { month } = req.params
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))
+      return res.status(400).json({ error: 'Некоректний місяць.' })
+    const rows = await db.user.findMany({
+      where: { role: 'EMPLOYEE', active: true },
+      select: {
+        ...select,
+        preferences: { where: { month }, select: { duration: true, period: true, daysOff: true } }
+      },
+      orderBy: [{ fullName: 'asc' }, { email: 'asc' }]
+    })
+    const employees = rows.map(({ preferences, ...person }) =>
+      ({ ...person, preference: preferences[0] ?? null }))
+    res.json({ employees, positions })
+  })
   router.get('/', async (req, res) => {
     const employees = await db.user.findMany({
       where: { role: 'EMPLOYEE' }, select, orderBy: [{ fullName: 'asc' }, { email: 'asc' }]
