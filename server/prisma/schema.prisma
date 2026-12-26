@@ -1,5 +1,5 @@
 generator client {
-  output = "../generated/prisma"
+  output = "../generated/database"
   provider = "prisma-client-js"
 }
 datasource db {
@@ -60,4 +60,17 @@ model Assignment {
   templateId Int
   template ShiftTemplate @relation(fields: [templateId], references: [id])
   @@id([scheduleId, day])
+}
+
+model HourlyOrder {
+  demo Boolean @default(false)
+  date String
+  hour Int
+  orders Int
+  @@id([demo, date, hour])
+}
+
+model ForecastSetting {
+  id Int @id @default(1)
+  productivity Int @default(10)
 }

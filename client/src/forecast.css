@@ -1,0 +1,32 @@
+.forecast-graph { container-type:inline-size; font-variant-numeric:tabular-nums; }
+.fg-head,.fg-caption,.fg-tabs { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+.fg-tabs { gap:3px; padding:4px; background:#f1f5f9; border-radius:12px; font-size:14px; }
+.fg-tabs button { padding:7px 13px; border-radius:9px; font-weight:600; color:#475569; }
+.fg-tabs button[aria-pressed=true] { background:#0f766e; color:white; }
+.fg-caption,.fg-help,.fg-details dt { font-size:13px; color:#475569; }
+.fg-caption { margin:24px 0; }
+.fg-caption span::before { content:''; display:inline-block; width:10px; height:10px; border-radius:3px; background:#0d9488; margin-right:7px; }
+.fg-caption span:last-child::before { background:#ea790c; }
+.fg-plot { position:relative; display:grid; grid-template-columns:repeat(24,minmax(0,1fr)); height:220px; left:10px; margin-right:10px; font-size:13px; color:#64748b; }
+.fg-line { position:absolute; width:100%; border-top:1px dashed #dbe4ed; pointer-events:none; }
+.fg-line:first-child { border-top-style:solid; }
+.fg-line span { position:absolute; right:calc(100% + 8px); transform:translateY(-50%); }
+.fg-column { position:relative; display:flex; justify-content:center; align-items:flex-end; border-radius:6px 6px 0 0; }
+.fg-bar { width:70%; background:#0d9488; border-radius:5px 5px 0 0; }
+.fg-column[data-peak=true] .fg-bar { background:#ea790c; }
+.fg-column[aria-pressed=true] { background:#e6eef4; }
+.fg-hour { position:absolute; top:calc(100% + 6px); padding:2px; }
+.fg-column[aria-pressed=true] .fg-hour { color:white; background:#0f172a; border-radius:5px; min-width:24px; font-weight:600; }
+.fg-help { margin:46px 0 12px; }
+.fg-details { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; padding:18px; background:#f1f5f9; border-radius:14px; }
+.fg-details dd { margin-top:4px; font-size:18px; font-weight:650; color:#0f172a; }
+.fg-details div:first-child dd { color:#0f766e; }
+@container (max-width: 660px) {
+  .fg-details { grid-template-columns:repeat(2,1fr); padding:12px; gap:12px; }
+  .fg-details dd { font-size:15px; }
+  .fg-plot { height:165px; font-size:11px; }
+  .fg-column:not(:nth-of-type(3n+1)) .fg-hour { display:none; }
+  .fg-column[aria-pressed=true] { box-shadow:inset 0 3px #0f172a; }
+  .fg-bar { border-radius:2px 2px 0 0; }
+  .fg-caption,.fg-details dt { font-size:12px; }
+}

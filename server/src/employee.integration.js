@@ -1,4 +1,4 @@
-import { PrismaClient } from '../generated/prisma/index.js'
+import { PrismaClient } from '../generated/database/index.js'
 import { randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import assert from 'node:assert/strict'

@@ -1,15 +1,17 @@
+import { forecast } from './forecast.js'
 import { employee } from './employee.js'
 import { staff } from './staff.js'
 import { auth, adminOnly } from './auth.js'
 process.loadEnvFile(new URL('../.env', import.meta.url))
 import express from 'express'
-import { PrismaClient } from '../generated/prisma/index.js'
+import { PrismaClient } from '../generated/database/index.js'
 import { fileURLToPath } from 'node:url'
 import { withEndTime } from './shift.js'
 
 const db = new PrismaClient()
 const app = express()
 app.use('/api', auth(db, process.env.JWT_SECRET))
+app.use('/api/forecast', forecast(db))
 app.use('/api/employee', employee(db))
 app.use('/api/employees', staff(db))
 app.get('/api/shifts', adminOnly, async (req, res) => {
