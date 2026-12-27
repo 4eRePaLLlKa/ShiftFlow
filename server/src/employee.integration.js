@@ -1,4 +1,4 @@
-import { PrismaClient } from '../generated/database/index.js'
+import { PrismaClient } from '../generated/client-v3/index.js'
 import { randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
 import assert from 'node:assert/strict'
@@ -27,7 +27,11 @@ async function create() {
 try {
   const a = await create()
   const b = await create()
-  const preference = {duration:12,period:'NIGHT',daysOff:[1,29]}
+  const preference = {duration:12,period:'NIGHT',daysOff:[1,29],workDays:[3,8],overrides:{3:{duration:8,period:'DAY'},8:{duration:null,period:'ANY'}}}
+  await a({...preference,overrides:{1:{duration:8,period:'DAY'}}},400)
+  await a({...preference,overrides:{3:{duration:9,period:'DAY'}}},400)
+  await a({...preference,workDays:[1]},400)
+  await a({...preference,workDays:[30]},400)
   await a({...preference,daysOff:[30]},400)
   await a({...preference,daysOff:[1,1]},400)
   await a({...preference,duration:7},400)

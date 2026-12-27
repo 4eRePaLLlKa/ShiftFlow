@@ -1,13 +1,13 @@
 import express from 'express'
 import { adminOnly } from './auth.js'
 
-const today = () => new Date().toLocaleDateString('sv-SE', { timeZone:'Europe/Kyiv' })
+export const today = () => new Date().toLocaleDateString('sv-SE', { timeZone:'Europe/Kyiv' })
 const iso = d => d.toISOString().slice(0,10)
 const weekday = date => new Date(date).getUTCDay()
 const valid = date => typeof date === 'string' && /^(19|20)\d\d-\d\d-\d\d$/.test(date)
   && Number.isFinite(Date.parse(date)) && iso(new Date(date)) === date
 
-function startDate(end) {
+export function startDate(end) {
   const d = new Date(end)
   const day = d.getUTCDate()
   d.setUTCMonth(d.getUTCMonth()-3,1)
@@ -27,6 +27,14 @@ export function demoHistory(end) {
     })
   }
   return rows
+}
+
+export function historyDates(date,current) {
+  const last = new Date(date < current ? date : current)
+  const distance = (last.getUTCDay()-weekday(date)+7)%7 || 7
+  last.setUTCDate(last.getUTCDate()-distance)
+  return Array.from({length:4},(_,i)=>iso(new Date(last.getTime()-i*7*86400000)))
+    .filter(d=>d>='1900-01-01')
 }
 
 export function predict(history, date, productivity) {
@@ -62,7 +70,7 @@ export function forecast(db) {
       db.forecastSetting.findUnique({where:{id:1}})
     ])
     const productivity = setting?.productivity ?? 10
-    res.json({current,from,end,actual,productivity,rows:predict(history,date,productivity)})
+    res.json({current,from,end,actual,productivity,suggestions:historyDates(date,current),rows:predict(history,date,productivity)})
   })
   router.put('/history', async (req,res)=>{
     const {date,values} = req.body ?? {}

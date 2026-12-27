@@ -22,7 +22,7 @@ export function auth(db, secret) {
     if (req.method !== 'GET' && !req.is('application/json'))
       return res.status(415).json({ error: 'Очікується JSON' })
     next()
-  }, express.json({ limit: '4kb' }))
+  }, express.json({ limit: '4kb', type: req => !/^\/profile\/?$/i.test(req.path) && req.is('application/json') }))
 
   router.post('/login', limit, async (req, res) => {
     const { email, password } = req.body ?? {}

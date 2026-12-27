@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import bcrypt from 'bcryptjs'
-import { PrismaClient } from '../generated/database/index.js'
+import { PrismaClient } from '../generated/client-v3/index.js'
 
 const db = new PrismaClient()
 const password = randomUUID()

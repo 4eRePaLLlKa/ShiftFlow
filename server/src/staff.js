@@ -2,7 +2,7 @@ import express from 'express'
 import bcrypt from 'bcryptjs'
 import { adminOnly } from './auth.js'
 
-const positions = ['Комплектувальник замовлень', 'Пакувальник', 'Вантажник', 'Старший зміни']
+export const positions = ['Комплектувальник замовлень', 'Пакувальник', 'Вантажник', 'Старший зміни']
 const select = { id: true, fullName: true, email: true, position: true, active: true }
 const clean = value => typeof value === 'string' ? value.trim() : ''
 
@@ -17,7 +17,7 @@ export function staff(db) {
       where: { role: 'EMPLOYEE', active: true },
       select: {
         ...select,
-        preferences: { where: { month }, select: { duration: true, period: true, daysOff: true } }
+        preferences: { where: { month }, select: { duration: true, period: true, daysOff: true, workDays: true, overrides: true } }
       },
       orderBy: [{ fullName: 'asc' }, { email: 'asc' }]
     })

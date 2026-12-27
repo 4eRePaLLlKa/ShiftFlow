@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Database, Settings2 } from 'lucide-react'
 
 const today = () => new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Kyiv'})
+const displayDate = date => date.split('-').reverse().join('.')
+const weekday = date => new Date(date).toLocaleDateString('uk-UA',{weekday:'long',timeZone:'UTC'})
 const offset = (date,n) => new Date(Date.parse(date)+n*86400000).toISOString().slice(0,10)
 const time = h => String(h).padStart(2,'0')+':00'
 const card = 'rounded-2xl border border-slate-200 bg-white p-4 sm:p-6'
@@ -50,6 +52,7 @@ export default function Forecast() {
   const [source,setSource] = useState('manual')
   const [history,setHistory] = useState(false)
   const [date,setDate] = useState(today)
+  const [target,setTarget] = useState(null)
   const [data,setData] = useState(null)
   const [values,setValues] = useState([])
   const [rate,setRate] = useState('')
@@ -78,9 +81,11 @@ export default function Forecast() {
     return ()=>ctrl.abort()
   },[source,date,revision])
   const dirty = data && values.some((v,i)=>v!==data.actual[i])
-  function switchView(nextDate,nextSource=source,nextHistory=history) {
+  function switchView(nextDate,nextSource=source,nextHistory=history,linked=false) {
     if (!nextDate || nextDate<'1900-01-01' || nextDate>'2099-12-31' || (nextHistory && nextDate>=current)) return
     if (dirty && !confirm('Відкинути незбережені зміни замовлень?')) return
+    if (nextHistory && !history) setTarget({date,suggestions:data?.suggestions ?? [],linked})
+    if (!nextHistory) setTarget(null)
     setError(''); setNotice(''); setDate(nextDate); setSource(nextSource); setHistory(nextHistory)
     setRevision(v=>v+1)
   }
@@ -93,6 +98,12 @@ export default function Forecast() {
       if (response.status===401) location.reload()
       const result = await response.json()
       if (!response.ok) throw Error(result.error)
+      if (path==='history' && target?.linked && target.suggestions.includes(date)) {
+        setHistory(false); setDate(target.date); setTarget(null)
+        setNotice('Замовлення за '+displayDate(date)+' збережено. Прогноз на '+displayDate(target.date)+' оновлено.')
+        setRevision(v=>v+1)
+        return
+      }
       setNotice(path==='demo'?'Демоісторія готова. Додано годин: '+result.added :
         path==='history'?'Збережено годин: '+result.saved:'Продуктивність оновлено.')
       setRevision(v=>v+1)
@@ -106,8 +117,8 @@ export default function Forecast() {
   return <fieldset disabled={busy} className="min-w-0 space-y-5">
     <div className="flex flex-wrap justify-between gap-3">
       <div className="flex flex-wrap gap-1">
-        <button className={button} aria-pressed={!history} onClick={()=>switchView(current,source,false)}>Прогноз</button>
-        <button className={button} aria-pressed={history} onClick={()=>switchView(offset(current,-1),source,true)}>Історія замовлень</button>
+        <button className={button} aria-pressed={!history} onClick={()=>switchView(target?.date ?? date,source,false)}>Прогноз</button>
+        <button className={button} aria-pressed={history} onClick={()=>switchView(history?date:offset(current,-1),source,true)}>Історія замовлень</button>
       </div>
       <div className="flex gap-1">
         <button className={button} aria-label="Попередній день" onClick={()=>switchView(offset(date,-1))}><ChevronLeft size={16}/></button>
@@ -122,6 +133,14 @@ export default function Forecast() {
       {demo && <button className={primary} onClick={()=>save('demo',{})}>Згенерувати 3 місяці</button>}
       <span className="text-slate-500">{demo?'Демоісторія зберігається окремо.':'Враховано лише внесені вручну замовлення.'}</span>
     </div>
+    {history && target && <section className="space-y-3 rounded-xl bg-teal-50 p-4 text-sm">
+      <button className="font-semibold text-teal-800 underline" onClick={()=>switchView(target.date,source,false)}>← До прогнозу на {displayDate(target.date)}</button>
+      {!!target.suggestions.length && <>
+        <p>Для прогнозу на {displayDate(target.date)} ({weekday(target.date)}) підходять попередні дати з таким самим днем тижня.</p>
+        <div className="flex flex-wrap gap-2">{target.suggestions.map(d=>
+          <button key={d} className={button} aria-pressed={date===d} onClick={()=>{if(d!==date) switchView(d)}}>{displayDate(d)}</button>)}</div>
+      </>}
+    </section>}
     {notice && <p role="status" className="text-teal-700">{notice}</p>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {!data ? !error && <p>Завантаження…</p> : history ?
@@ -130,24 +149,27 @@ export default function Forecast() {
         if (data.actual.some((v,i)=>v!=='' && values[i]==='') && !confirm('Видалити значення очищених годин?')) return
         save('history',{date,values:values.map(v=>v===''?null:Number(v))})
       }}>
-        <h2 className="text-lg font-semibold">Замовлення за годину · {data.actual.filter(v=>v!=='').length} із 24</h2>
+        <h2 className="text-lg font-semibold">Замовлення за {displayDate(date)} · {weekday(date)} · {values.filter(v=>v!=='').length} із 24 год</h2>
         <p className="text-sm text-slate-600">Час київський. Порожнє поле означає відсутність даних, 0 — відсутність замовлень. Доступні завершені дні.</p>
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 xl:grid-cols-6">
           {values.map((value,i)=><label key={i} className="text-sm text-slate-600">{time(i)}
             <input className={input+' mt-1 w-full'} type="number" min="0" max="1000000" readOnly={demo} placeholder="—" value={value}
               onChange={e=>setValues(values.map((v,h)=>h===i?e.target.value:v))}/></label>)}
         </div>
-        {!demo && <button className={primary} disabled={!dirty}>Зберегти замовлення</button>}
+        {!demo && <button className={primary} disabled={!dirty}>{target?.linked && target.suggestions.includes(date)?'Зберегти й повернутися до прогнозу':'Зберегти замовлення'}</button>}
       </form> : <>
       <form className={card+' flex flex-wrap items-center gap-3 text-sm'} onSubmit={e=>{e.preventDefault();save('productivity',{productivity:Number(rate)})}}>
         <Settings2 size={18}/><label htmlFor="rate" className="font-semibold">Продуктивність складу</label>
         <input id="rate" type="number" className={input+' w-24'} required min="1" max="1000000" value={rate} onChange={e=>setRate(e.target.value)}/>
         <span>замовлень на працівника за годину</span><button className={button} disabled={Number(rate)===data.productivity}>Застосувати</button>
       </form>
+      {!demo && data.suggestions?.length>0 && <div className="flex flex-wrap items-center gap-3 rounded-xl bg-teal-50 p-4 text-sm">
+        <span>Прогноз на <b>{displayDate(date)} ({weekday(date)})</b> використовує історію за цей самий день тижня.</span>
+        <button className={primary} onClick={()=>switchView(data.suggestions[0],source,true,true)}>Внести замовлення за {displayDate(data.suggestions[0])}</button>
+      </div>}
       {!known.length ? <section className={card+' space-y-3'}>
         <h2 className="text-lg font-semibold">Для прогнозу бракує історії</h2>
         <p>Потрібні дані за такий самий день тижня протягом попередніх трьох місяців.</p>
-        {!demo && <button className={primary} onClick={()=>switchView(offset(date<current?date:current,-7),source,true)}>Внести замовлення</button>}
         {!demo && <p className="text-sm text-slate-600">Для прикладу виберіть «Демонстраційні дані» та натисніть «Згенерувати 3 місяці».</p>}
       </section> : <>
         <div className="grid gap-3 sm:grid-cols-3">

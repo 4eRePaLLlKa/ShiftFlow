@@ -1,5 +1,5 @@
 generator client {
-  output = "../generated/database"
+  output = "../generated/client-v3"
   provider = "prisma-client-js"
 }
 datasource db {
@@ -28,6 +28,7 @@ model User {
   fullName String?
   position String?
   active Boolean @default(true)
+  profile EmployeeProfile?
   preferences Preference[]
   schedules Schedule[]
   sessionVersion Int @default(0)
@@ -38,6 +39,8 @@ model Preference {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   month String
   daysOff Int[]
+  overrides Json @default("{}")
+  workDays Int[] @default([])
   duration Int?
   period String
   @@id([userId, month])
@@ -73,4 +76,18 @@ model HourlyOrder {
 model ForecastSetting {
   id Int @id @default(1)
   productivity Int @default(10)
+}
+
+model PlanReport {
+  month String @id
+  snapshot Json
+}
+
+model EmployeeProfile {
+  userId Int @id
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  birthday String?
+  city String?
+  phone String?
+  photo String?
 }

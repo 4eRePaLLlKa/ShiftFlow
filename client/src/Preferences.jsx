@@ -73,7 +73,7 @@ export default function Preferences() {
         <Pair title="Бажаний час" first={['День',stats.day]} second={['Ніч',stats.night]}/>
         <Pair title="Тривалість зміни" first={['8 год',stats.eight]} second={['12 год',stats.twelve]}/>
       </div>
-      <p className="text-sm text-slate-600">Статистика за пошуком і посадою охоплює лише активних працівників. Для часу й тривалості враховано лише конкретні побажання.</p>
+      <p className="text-sm text-slate-600">Статистика часу й тривалості враховує загальні побажання на місяць. Окремі налаштування дат наведено в колонці «Бажані робочі дні».</p>
       <section className={card+' overflow-hidden'}>
         <div className="flex flex-wrap items-center justify-between gap-3 p-4">
           <h2 className="font-semibold">Працівники · {visible.length}</h2>
@@ -85,7 +85,7 @@ export default function Preferences() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-100 text-slate-600"><tr>
-              {['Працівник','Посада','Тривалість','Зміна','Бажані вихідні'].map(h=><th key={h} className="p-4">{h}</th>)}
+              {['Працівник','Посада','Тривалість','Зміна','Бажані вихідні','Бажані робочі дні'].map(h=><th key={h} className="p-4">{h}</th>)}
             </tr></thead>
             <tbody>{visible.map(({id,fullName,email,position,preference:p})=>
               <tr key={id} className="border-t border-slate-100">
@@ -95,7 +95,12 @@ export default function Preferences() {
                   <td className="p-4">{p.duration ? p.duration+' год' : 'Будь-яка'}</td>
                   <td className="p-4">{periods[p.period]}</td>
                   <td className="min-w-36 p-4">{p.daysOff.join(', ') || 'Не вибрано'}</td>
-                </> : <td colSpan={3} className="p-4"><span className="rounded-full bg-amber-50 px-3 py-1 text-amber-900">Не подано</span></td>}
+                  <td className="min-w-48 p-4">
+                    {p.workDays.filter(d=>!p.overrides?.[d]).join(', ') || (!p.workDays.length && 'Не вибрано')}
+                    {Object.entries(p.overrides ?? {}).map(([day,s])=>
+                      <div key={day} className="my-1 text-teal-800"><b>{day} число</b> · {s.duration ? s.duration+' год':'будь-яка тривалість'} · {periods[s.period]}</div>)}
+                  </td>
+                </> : <td colSpan={4} className="p-4"><span className="rounded-full bg-amber-50 px-3 py-1 text-amber-900">Не подано</span></td>}
               </tr>)}</tbody>
           </table>
         </div>}

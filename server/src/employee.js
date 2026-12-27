@@ -7,16 +7,21 @@ const clock = new Intl.DateTimeFormat('sv-SE', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
 })
 const now = () => clock.format(new Date())
-const columns = { daysOff: true, duration: true, period: true }
+const columns = { daysOff: true, workDays: true, duration: true, period: true, overrides: true }
+const validShift = s => [null,8,12].includes(s?.duration) && ['ANY','DAY','NIGHT'].includes(s?.period)
 
 export function validPreference(month, data, today) {
   const [y, m] = month.split('-').map(Number)
   const last = new Date(Date.UTC(y, m, 0)).getUTCDate()
-  const { daysOff, duration, period } = data ?? {}
-  return month >= today.slice(0,7) && Array.isArray(daysOff) &&
-    daysOff.length === new Set(daysOff).size &&
-    daysOff.every(day => Number.isInteger(day) && day >= 1 && day <= last) &&
-    [null, 8, 12].includes(duration) && ['ANY','DAY','NIGHT'].includes(period)
+  const { daysOff, workDays=[], overrides={} } = data ?? {}
+  if (!Array.isArray(daysOff) || !Array.isArray(workDays)) return false
+  const dates = [...daysOff,...workDays]
+  return month >= today.slice(0,7) && dates.length === new Set(dates).size &&
+    dates.every(day => Number.isInteger(day) && day >= 1 && day <= last) &&
+    validShift(data) && !!overrides && typeof overrides==='object' && !Array.isArray(overrides) &&
+    Object.entries(overrides).every(([key,value]) =>
+      String(Number(key))===key && workDays.includes(Number(key)) &&
+      validShift(value) && Object.keys(value).length===2)
 }
 
 function formatShift(month, {day, template}) {
@@ -58,8 +63,8 @@ export function employee(db) {
     const month = req.params.month
     if (!validPreference(month, req.body, now()))
       return res.status(400).json({error:'Перевірте дати, період та тривалість зміни.'})
-    const { daysOff, duration, period } = req.body
-    const data = {daysOff:daysOff.sort((a,b) => a-b), duration, period}
+    const { daysOff, workDays=[], duration, period, overrides={} } = req.body
+    const data = {daysOff:daysOff.sort((a,b)=>a-b), workDays:workDays.sort((a,b)=>a-b), duration, period, overrides}
     res.json(await db.preference.upsert({where: {userId_month:{userId,month}},
       create:{userId,month,...data}, update:data, select:columns}))
   })

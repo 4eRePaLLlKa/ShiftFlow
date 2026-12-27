@@ -1,0 +1,1 @@
+ALTER TABLE "Preference" ADD COLUMN "overrides" JSONB NOT NULL DEFAULT '{}';

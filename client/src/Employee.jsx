@@ -1,10 +1,11 @@
+import Profile from './Profile.jsx'
 import { useEffect, useState } from 'react'
-import { Warehouse, LayoutDashboard, CalendarDays, CalendarHeart, UserRound, LogOut, KeyRound, ChevronLeft, ChevronRight, Moon, Sun, ArrowRight } from 'lucide-react'
+import { Warehouse, LayoutDashboard, CalendarDays, CalendarHeart, UserRound, LogOut, ChevronLeft, ChevronRight, Moon, Sun, ArrowRight } from 'lucide-react'
 
 const pages = [['Огляд', LayoutDashboard], ['Мій графік', CalendarDays], ['Мої побажання', CalendarHeart], ['Мій профіль', UserRound]]
 const panel = 'rounded-2xl border border-slate-200 bg-white p-4 sm:p-6'
 const primary = 'flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-5 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
-const initial = { daysOff: [], period: 'ANY', duration: null }
+const initial = { daysOff: [], workDays: [], overrides: {}, period: 'ANY', duration: null }
 const pad = n => String(n).padStart(2,'0')
 const current = () => new Date().toLocaleDateString('sv-SE', {timeZone:'Europe/Kyiv'}).slice(0,7)
 const dateLabel = date => new Date(date + 'T12:00:00').toLocaleDateString('uk-UA',{day:'numeric',month:'long',year:'numeric'})
@@ -29,7 +30,7 @@ function Choices({label, options, value, choose}) {
   </fieldset>
 }
 
-function Calendar({month, today, shifts, days, toggle, locked}) {
+function Calendar({month, today, shifts, days, workDays, draft, selectedDay, toggle, locked}) {
   const offset = (new Date(month + '-01T12:00:00').getDay()+6)%7
   return <div className="grid grid-cols-7 gap-1 text-center sm:gap-2">
     {['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(d => <span key={d} className="py-2 text-xs font-semibold text-slate-500">{d}</span>)}
@@ -37,26 +38,52 @@ function Calendar({month, today, shifts, days, toggle, locked}) {
       const day = i+1
       const date = month+'-'+pad(day)
       const shift = shifts?.find(s => s.day === day)
-      const selected = days?.includes(day)
-      const color = selected ? 'bg-teal-700 text-white' : shift ?
+      const work = workDays?.includes(day)
+      const selected = work || days?.includes(day)
+      const choice = draft?.overrides?.[day] ?? draft
+      const summary = work ? (choice.duration ? choice.duration+'г':'∗')+' · '+({DAY:'Д',NIGHT:'Н',ANY:'∗'})[choice.period] : 'Вих.'
+      const color = work ? 'bg-teal-700 text-white' : selected ? 'bg-amber-100 text-amber-950' : shift ?
         night(shift) ? 'bg-indigo-100 text-indigo-900' : 'bg-amber-100 text-amber-900' : 'bg-slate-50'
       const Icon = shift && night(shift) ? Moon : Sun
       return <button key={day} style={i===0 ? {gridColumnStart:offset+1} : undefined}
-        disabled={!toggle || locked || (date < today && !selected)} aria-pressed={toggle ? selected : undefined}
-        aria-label={dateLabel(date)+(shift ? ' '+hours(shift) : '')}
+        disabled={!toggle || locked || date < today} aria-pressed={toggle ? day===selectedDay : undefined}
+        aria-label={dateLabel(date)+(shift ? ' '+hours(shift) : selected ? work ? ' · Робочий день '+summary : ' · Вихідний' : '')}
         onClick={() => toggle(day)} className={'flex min-h-12 flex-col items-center justify-center rounded-lg text-sm enabled:hover:ring-2 enabled:hover:ring-teal-500 sm:min-h-16 '+color+
-        (today===date ? ' ring-2 ring-teal-500' : '')+(toggle && date<today && !selected ? ' opacity-40':'')}>
-        {day}{shift && <span className="flex items-center gap-1 text-xs"><Icon size={12}/>{shift.duration}г</span>}
+        (day===selectedDay ? ' ring-2 ring-slate-900 ring-offset-1' : today===date ? ' ring-2 ring-teal-500' : '')+(toggle && date<today && !selected ? ' opacity-40':'')}>
+        {day}{selected && <small>{summary}</small>}{shift && <span className="flex items-center gap-1 text-xs"><Icon size={12}/>{shift.duration}г</span>}
       </button>
     })}
   </div>
 }
 
 export default function Employee({user, change, logout, message}) {
+  const [selectedDay,selectDay] = useState(null)
+  function mark(mode) {
+    const changes = {overrides:{...draft.overrides}}
+    for (const key of ['daysOff','workDays']) {
+      const dates = draft[key].filter(d=>d!==selectedDay)
+      if (key===mode) dates.push(selectedDay)
+      changes[key] = dates.sort((a,b)=>a-b)
+    }
+    if (mode!=='workDays') delete changes.overrides[selectedDay]
+    edit(changes)
+  }
+  function shiftChoice(changes) {
+    if (!selectedDay) return edit(changes)
+    const {duration,period} = choice
+    edit({overrides:{...draft.overrides,[selectedDay]:{duration,period,...changes}}})
+  }
+  function resetChoice() {
+    const overrides={...draft.overrides}
+    delete overrides[selectedDay]
+    edit({overrides})
+  }
   const [page,setPage] = useState(0)
   const [month,setMonth] = useState(current)
   const [data,setData] = useState(null)
   const [draft,setDraft] = useState(initial)
+  const choice = draft.overrides?.[selectedDay] ?? draft
+  const mode = draft.daysOff.includes(selectedDay) ? 'daysOff' : draft.workDays.includes(selectedDay) ? 'workDays' : 'clear'
   const [pending,setPending] = useState(false)
   const [error,setError] = useState('')
   const [saved,setSaved] = useState(false)
@@ -64,11 +91,22 @@ export default function Employee({user, change, logout, message}) {
   const dirty = page===2 && JSON.stringify(draft)!==JSON.stringify(data?.preference ?? initial)
   useEffect(() => {
     let live = true
-    request(month).then(result => {
-      if (live) {setData(result); setDraft(result.preference ?? initial)}
-    }).catch(e => {if (live) setError(e.message)})
-    return () => {live=false}
-  },[month,retry])
+    let loading=false
+    async function refresh() {
+      if (loading) return
+      loading=true
+      try {
+        const result=await request(month)
+        if (live) {setData(result);setDraft(result.preference ?? initial);setError('')}
+      } catch(e) {if (live) setError(e.message)}
+      finally {loading=false}
+    }
+    refresh()
+    if (page>1) return ()=>{live=false}
+    const timer=setInterval(()=>{if (!document.hidden) refresh()},30000)
+    window.addEventListener('focus',refresh)
+    return ()=>{live=false;clearInterval(timer);window.removeEventListener('focus',refresh)}
+  },[month,retry,page])
   useEffect(() => {
     if (!dirty) return
     const warn = e => {e.preventDefault(); e.returnValue = true}
@@ -78,7 +116,7 @@ export default function Employee({user, change, logout, message}) {
   const leave = () => !pending && (!dirty || confirm('Вийти без збереження побажань?'))
   function go(index, target=current()) {
     if (!leave()) return
-    setPage(index); setMonth(target); setData(null); setDraft(initial)
+    selectDay(null); setPage(index); setMonth(target); setData(null); setDraft(initial)
     setRetry(n=>n+1); setError(''); setSaved(false)
   }
   function move(delta) {
@@ -141,23 +179,32 @@ export default function Employee({user, change, logout, message}) {
           <b>{dateLabel(s.date)}</b><span>{s.name} · {s.duration} год</span><span>{hours(s)}</span></div>)}
       </section> : page===2 ? <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">
         <section className={panel+' space-y-4'}>
-          <h2 className="text-lg font-semibold">Бажані вихідні · {draft.daysOff.length}</h2>
-          <p className="text-sm text-slate-600">{past?'Побажання за минулі місяці доступні для перегляду.':'Виберіть дати. Щоб скасувати вибір, натисніть на дату ще раз.'}</p>
-          <Calendar month={month} today={today} days={draft.daysOff} locked={past || pending} toggle={d=>edit({daysOff:draft.daysOff.includes(d)?draft.daysOff.filter(x=>x!==d):[...draft.daysOff,d].sort((a,b)=>a-b)})}/>
+          <h2 className="text-lg font-semibold">Побажання за датами</h2>
+          <p className="text-sm text-slate-600">{past?'Побажання доступні для перегляду.':'Натисніть на дату, щоб вибрати робочий день або вихідний.'}</p>
+          <div className="flex flex-wrap gap-3 text-sm">
+            <span className="rounded-lg bg-teal-700 px-3 py-2 text-white">Робочі · {draft.workDays.length}</span>
+            <span className="rounded-lg bg-amber-100 px-3 py-2 text-amber-950">Вихідні · {draft.daysOff.length}</span>
+          </div>
+          <Calendar month={month} today={today} days={draft.daysOff} workDays={draft.workDays} draft={draft} selectedDay={selectedDay} locked={past || pending} toggle={selectDay}/>
+          <p className="text-xs text-slate-600">8г / 12г — тривалість · Д — день · Н — ніч · ∗ — без обмежень</p>
         </section>
-        <fieldset disabled={past || pending} className={panel+' min-w-0 space-y-6'}>
-          <Choices label="Тривалість зміни" options={[[null,'Будь-яка'],[8,'8 год'],[12,'12 год']]} value={draft.duration} choose={duration=>edit({duration})}/>
-          <Choices label="Час роботи" options={[['ANY','Будь-який'],['DAY','День'],['NIGHT','Ніч']]} value={draft.period} choose={period=>edit({period})}/>
-          <p className="text-sm text-slate-600">Побажання не змінюють опублікований графік.</p>
+        <fieldset disabled={past || pending} className={panel+' min-w-0 space-y-5'}>
+          <button className="text-sm font-semibold text-teal-800 underline underline-offset-4" onClick={()=>selectDay(null)} hidden={!selectedDay}>← Загальні побажання на місяць</button>
+          <h2 className="text-lg font-semibold">{selectedDay ? dateLabel(month+'-'+pad(selectedDay)) : 'Загальні побажання на місяць'}</h2>
+          {selectedDay && <Choices label="Тип дня" options={[['workDays','Робочий день'],['daysOff','Вихідний'],['clear','Без побажань']]} value={mode} choose={mark}/>}
+          {(!selectedDay || mode==='workDays') && <>
+            <p className="text-sm text-slate-600">{!selectedDay ? 'Діють для всіх змін, крім дат з окремими налаштуваннями.' : draft.overrides?.[selectedDay] ? 'Окремі налаштування лише для цієї дати.' : 'Діють загальні налаштування. Зміни тут стосуються лише цієї дати.'}</p>
+            <Choices label="Тривалість зміни" options={[[null,'Будь-яка'],[8,'8 год'],[12,'12 год']]} value={choice.duration} choose={duration=>shiftChoice({duration})}/>
+            <Choices label="Час роботи" options={[['ANY','Будь-який'],['DAY','День'],['NIGHT','Ніч']]} value={choice.period} choose={period=>shiftChoice({period})}/>
+            {selectedDay && draft.overrides?.[selectedDay] && <button className="text-sm font-semibold text-teal-800" onClick={resetChoice}>Використати загальні налаштування</button>}
+          </>}
+          {selectedDay && mode!=='workDays' && <p className="text-sm text-slate-600">{mode==='daysOff'?'На цю дату ви просите вихідний.':'Генератор врахує загальні побажання, якщо призначить зміну.'}</p>}
+          <p className="text-xs text-slate-500">Зберігаються всі зміни за місяць. Опублікований графік залишається без змін.</p>
           {!past && <button className={primary} onClick={save}>{pending?'Збереження…':'Зберегти побажання'}</button>}
           {saved && <p role="status" className="text-teal-700">Побажання збережено.</p>}
           {error && <p role="alert" className="text-red-700">{error}</p>}
         </fieldset>
-      </div> : <section className={panel+' space-y-6'}>
-        {[['ПІБ',fullName],['Електронна пошта',user.email],['Посада',position]].map(([label,value])=>
-          <div key={label}><p className="text-sm text-slate-500">{label}</p><p className="break-words font-semibold">{value || 'Не вказано'}</p></div>)}
-        <button className={primary} onClick={change}><KeyRound size={16}/>Змінити пароль</button>
-      </section>}
+      </div> : <Profile user={user} fullName={fullName} position={position} change={change}/>}
     </main>
   </div>
 }
