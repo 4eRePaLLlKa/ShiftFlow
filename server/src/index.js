@@ -1,3 +1,4 @@
+import { analytics } from './analytics.js'
 import { profiles } from './profile.js'
 import { plans } from './plans.js'
 import { forecast } from './forecast.js'
@@ -14,6 +15,7 @@ const db = new PrismaClient()
 const app = express()
 app.use('/api', auth(db, process.env.JWT_SECRET))
 app.use('/api/profile', profiles(db))
+app.use('/api/analytics', analytics(db))
 app.use('/api/plans', plans(db))
 app.use('/api/forecast', forecast(db))
 app.use('/api/employee', employee(db))

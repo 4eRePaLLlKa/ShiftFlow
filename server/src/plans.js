@@ -1,7 +1,8 @@
 import express from 'express'
 import { createHash, randomUUID } from 'node:crypto'
 import { adminOnly } from './auth.js'
-import { predict, startDate, today } from './forecast.js'
+import { today } from './forecast.js'
+import { monthlyDemand } from './analytics.js'
 import { plan } from './planner.js'
 import { positions } from './staff.js'
 
@@ -16,7 +17,6 @@ async function generate(tx,month,body,fixed) {
   const current=today()
   if (month<current.slice(0,7)) fail('Генерація за минулі місяці недоступна.')
   const [year,m]=month.split('-').map(Number)
-  const days=new Date(Date.UTC(year,m,0)).getUTCDate()
   const monthAt=delta=>new Date(Date.UTC(year,m-1+delta,1)).toISOString().slice(0,7)
   const adjacent=[monthAt(-1),monthAt(1)]
   const employees=await tx.user.findMany({
@@ -28,18 +28,10 @@ async function generate(tx,month,body,fixed) {
   const templates=await tx.shiftTemplate.findMany({orderBy:{id:'asc'}})
   if (!templates.length) fail('Немає шаблонів змін.')
   const productivity=(await tx.forecastSetting.findUnique({where:{id:1}}))?.productivity ?? 10
-  const history=await tx.hourlyOrder.findMany({where:{demo:source==='demo',
-    date:{gte:startDate(month+'-01'<current ? month+'-01' : current),lt:current}}})
-  const demand=[]
-  for (let day=1;day<=days;day++) {
-    const date=month+'-'+String(day).padStart(2,'0')
-    const from=startDate(date<current?date:current)
-    const rows=predict(history.filter(r=>r.date>=from),date,productivity)
-    demand.push(...rows.map(r=>r.staff))
-  }
+  const demand=await monthlyDemand(tx,month,source,productivity,current)
   if (demand.every(v=>v===null)) fail('Немає історії для прогнозу. Додайте замовлення або виберіть демонстраційні дані.')
   const result=plan({month,demand,employees,templates,rest,limit,fixed})
-  return {...result,source,rest,limit,productivity,templates}
+  return {...result,demand,source,rest,limit,productivity,templates}
 }
 
 async function writeSchedules(tx,snapshot,published) {
