@@ -1,3 +1,4 @@
+import Exports from './Exports'
 import { useEffect, useState, useRef } from 'react'
 import { CalendarDays, Save, WandSparkles } from 'lucide-react'
 
@@ -78,7 +79,7 @@ function Review({report,cell,close,done,published}) {
   </dialog>
 }
 
-function Report({report:r,edit}) {
+function Report({report:r,edit,status}) {
   const [hour,setHour]=useState('')
   const [query,setQuery]=useState('')
   const matches=p=>(role==='' || p.role===Number(role)) && p.name.toLowerCase().includes(query.trim().toLowerCase())
@@ -128,6 +129,7 @@ function Report({report:r,edit}) {
           <option value="">Увесь місяць</option>{Array.from({length:days},(_,i)=><option key={i} value={i+1}>{i+1} число</option>)}
         </select>
       </div>
+      {!tab && team.length>0 && <Exports month={r.month} positions={r.positions} team={team} dates={dates} cells={cells} status={status}/>}
       {!tab && <p className="text-sm text-slate-600">{edit?'Натисніть клітинку для редагування.':'Збережіть чернетку для редагування.'} Вих. — немає початку зміни · бірюзові зміни денні, фіолетові нічні · +1 означає наступний день · * позначає відхилення від побажань. Години підсумовано за місяць.</p>}
       <div className="max-h-[65vh] overflow-auto">
         {tab===0 && (team.length ? <table className="w-full border-separate border-spacing-1 text-sm">
@@ -217,7 +219,7 @@ export default function Planner() {
         {!preview && (!state.locked || report.pending) && <button className={action} disabled={busy} onClick={()=>setCell({})}>{report.pending?'Опублікувати повторно':'Опублікувати графік'}</button>}
         {preview && <button className={action} disabled={busy || !report.team.length} onClick={()=>run(true)}><Save size={17}/>Зберегти чернетку</button>}
       </div>
-      <Report key={month+preview?.token} report={report} edit={preview || busy ? null : setCell}/>
+      <Report status={preview?'Попередній перегляд':report.pending?'Чернетка правок':state.locked?'Опубліковано':'Чернетка'} key={month+preview?.token} report={report} edit={preview || busy ? null : setCell}/>
       {cell && <Review report={report} cell={cell} published={state.locked} close={()=>setCell(null)}
         done={result=>{setState({...state,...result});setCell(null);setError('')}}/>}
     </>}

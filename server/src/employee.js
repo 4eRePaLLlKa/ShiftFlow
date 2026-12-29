@@ -54,7 +54,7 @@ export function employee(db) {
         include: {template:true, schedule:true}
       })
     ])
-    res.json({ fullName, position, preference, today: time.slice(0,10),
+    res.json({ userId, fullName, position, preference, today: time.slice(0,10),
       shifts: schedule ? schedule.assignments.map(a => formatShift(month,a)) : null,
       next: upcoming ? formatShift(upcoming.schedule.month, upcoming) : null })
   })

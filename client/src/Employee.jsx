@@ -1,3 +1,4 @@
+import Exports from './Exports'
 import Profile from './Profile.jsx'
 import { useEffect, useState } from 'react'
 import { Warehouse, LayoutDashboard, CalendarDays, CalendarHeart, UserRound, LogOut, ChevronLeft, ChevronRight, Moon, Sun, ArrowRight } from 'lucide-react'
@@ -174,6 +175,7 @@ export default function Employee({user, change, logout, message}) {
         <button className={primary} onClick={()=>go(2)}><CalendarHeart size={18}/>Мої побажання</button>
       </> : page===1 ? <section className={panel+' space-y-5'}>
         <p className="text-sm text-slate-600">{!shifts ? 'Графік ще не опубліковано.' : !shifts.length ? 'На цей місяць змін немає.' : 'Денні зміни позначено жовтим, нічні — синім. +1 означає завершення наступного дня.'}</p>
+        {shifts && <Exports month={month} status="Мій графік" personal={{fullName,position,shifts,owner:data.userId}}/>}
         <Calendar month={month} today={today} shifts={shifts}/>
         {shifts?.map(s=><div key={s.day} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
           <b>{dateLabel(s.date)}</b><span>{s.name} · {s.duration} год</span><span>{hours(s)}</span></div>)}
