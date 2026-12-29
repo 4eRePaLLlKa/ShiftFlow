@@ -55,7 +55,6 @@ export default function Forecast() {
   const [target,setTarget] = useState(null)
   const [data,setData] = useState(null)
   const [values,setValues] = useState([])
-  const [rate,setRate] = useState('')
   const [busy,setBusy] = useState(false)
   const [notice,setNotice] = useState('')
   const [error,setError] = useState('')
@@ -75,7 +74,6 @@ export default function Forecast() {
         const actual = Array(24).fill('')
         for (const item of result.actual) actual[item.hour]=String(item.orders)
         setData({...result,actual})
-        setRate(String(result.productivity))
         setValues(actual)
       }).catch(()=>{if (!ctrl.signal.aborted) setError('Не вдалося завантажити дані.')})
     return ()=>ctrl.abort()
@@ -158,11 +156,11 @@ export default function Forecast() {
         </div>
         {!demo && <button className={primary} disabled={!dirty}>{target?.linked && target.suggestions.includes(date)?'Зберегти й повернутися до прогнозу':'Зберегти замовлення'}</button>}
       </form> : <>
-      <form className={card+' flex flex-wrap items-center gap-3 text-sm'} onSubmit={e=>{e.preventDefault();save('productivity',{productivity:Number(rate)})}}>
-        <Settings2 size={18}/><label htmlFor="rate" className="font-semibold">Продуктивність складу</label>
-        <input id="rate" type="number" className={input+' w-24'} required min="1" max="1000000" value={rate} onChange={e=>setRate(e.target.value)}/>
-        <span>замовлень на працівника за годину</span><button className={button} disabled={Number(rate)===data.productivity}>Застосувати</button>
-      </form>
+      <div className={card+' flex flex-wrap items-center gap-3 text-sm'}>
+        <Settings2 size={18}/><b>Норма продуктивності працівника</b>
+        <span>{data.productivity} замовлень за годину · Мінімум працівників {data.rules.minimum} · Старших {data.rules.leaders}</span>
+        <span className="text-slate-500">Змінити можна в налаштуваннях складу.</span>
+      </div>
       {!demo && data.suggestions?.length>0 && <div className="flex flex-wrap items-center gap-3 rounded-xl bg-teal-50 p-4 text-sm">
         <span>Прогноз на <b>{displayDate(date)} ({weekday(date)})</b> використовує історію за цей самий день тижня.</span>
         <button className={primary} onClick={()=>switchView(data.suggestions[0],source,true,true)}>Внести замовлення за {displayDate(data.suggestions[0])}</button>

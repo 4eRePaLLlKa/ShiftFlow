@@ -1,3 +1,4 @@
+import {readSettings,staffing} from './settings.js'
 import express from 'express'
 import { createHash, randomUUID } from 'node:crypto'
 import { adminOnly } from './auth.js'
@@ -11,9 +12,12 @@ function fail(message,status=400) {
 }
 
 async function generate(tx,month,body,fixed) {
-  const {source,rest,limit} = body ?? {}
-  if (!['demo','manual'].includes(source) || !Number.isInteger(rest) || rest<1 || rest>48 ||
-      !Number.isInteger(limit) || limit<8 || limit>744) fail('Перевірте джерело та обмеження годин.')
+  const {source}=body ?? {}
+  if (!['demo','manual'].includes(source)) fail('Перевірте джерело прогнозу.')
+  const config=await readSettings(tx)
+  const {productivity}=config
+  const {rest,limit,consecutive}=fixed ? body : config
+  const rules=staffing(config)
   const current=today()
   if (month<current.slice(0,7)) fail('Генерація за минулі місяці недоступна.')
   const [year,m]=month.split('-').map(Number)
@@ -25,13 +29,12 @@ async function generate(tx,month,body,fixed) {
       preferences:{where:{month:{in:[month,adjacent[1]]}}},
       schedules:{where:{month:{in:adjacent}},include:{assignments:{include:{template:true}}}}}
   })
-  const templates=await tx.shiftTemplate.findMany({orderBy:{id:'asc'}})
+  const templates=await tx.shiftTemplate.findMany({where:fixed?{OR:[{active:true},{id:{in:fixed.map(s=>s.templateId)}}]}:{active:true},orderBy:{id:'asc'}})
   if (!templates.length) fail('Немає шаблонів змін.')
-  const productivity=(await tx.forecastSetting.findUnique({where:{id:1}}))?.productivity ?? 10
-  const demand=await monthlyDemand(tx,month,source,productivity,current)
+  const demand=await monthlyDemand(tx,month,source,productivity,current,rules)
   if (demand.every(v=>v===null)) fail('Немає історії для прогнозу. Додайте замовлення або виберіть демонстраційні дані.')
-  const result=plan({month,demand,employees,templates,rest,limit,fixed})
-  return {...result,demand,source,rest,limit,productivity,templates}
+  const result=plan({month,demand,employees,templates,rest,limit,fixed,rules,consecutive})
+  return {...result,demand,source,rest,limit,productivity,templates,rules,consecutive}
 }
 
 async function writeSchedules(tx,snapshot,published) {
@@ -58,7 +61,7 @@ export function plans(db) {
     const {month}=req.params
     const report=await db.planReport.findUnique({where:{month}})
     const existing=await db.schedule.findMany({where:{month},select:{published:true}})
-    const templates=await db.shiftTemplate.findMany({orderBy:{id:'asc'}})
+    const templates=await db.shiftTemplate.findMany({where:{OR:[{active:true},{id:{in:report?.snapshot.shifts.map(s=>s.templateId) ?? []}}]},orderBy:{id:'asc'}})
     const saved=report ? {...report.snapshot,templates} : null
     if (saved) {
       const users=await db.user.findMany({where:{role:'EMPLOYEE',active:true,position:{in:positions}},
@@ -69,7 +72,8 @@ export function plans(db) {
       for (const u of added) saved.team.push({id:u.id,name:u.fullName || u.email,
         role:positions.indexOf(u.position),hours:0,nights:0,days:0,issues:0})
     }
-    res.json({saved,exists:existing.length>0,locked:existing.some(s=>s.published)})
+    const {rest,limit,consecutive,minimum,leaders,weights}=await readSettings(db)
+    res.json({settings:{rest,limit,consecutive,minimum,leaders,weights},saved,exists:existing.length>0,locked:existing.some(s=>s.published)})
   })
   router.post('/:month',async(req,res)=>{
     const {month}=req.params
@@ -106,10 +110,13 @@ export function plans(db) {
         if (!Number.isInteger(userId) || !Number.isInteger(day) || day<1 ||
             day>new Date(Date.UTC(...month.split('-').map(Number),0)).getUTCDate() ||
             !(templateId===null || Number.isInteger(templateId))) fail('Перевірте дату та зміну.')
+        if(templateId!==null && !await tx.shiftTemplate.findFirst({where:{id:templateId,active:true}}))
+          fail('Шаблон більше не активний.')
         fixed=fixed.filter(s=>s.userId!==userId || s.day!==day)
         if (templateId!==null) fixed.push({userId,day,templateId})
       }
-      const snapshot=await generate(tx,month,saved,fixed)
+      const base=saved.consecutive ? saved : {...saved,consecutive:31}
+      const snapshot=await generate(tx,month,base,fixed)
       if (!snapshot.team.length) fail('Немає активних працівників із посадами.')
       const check=fingerprint({action,revision,snapshot,published})
       if (!token) {

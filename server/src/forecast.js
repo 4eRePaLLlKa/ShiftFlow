@@ -1,3 +1,4 @@
+import { readSettings, staffing } from './settings.js'
 import express from 'express'
 import { adminOnly } from './auth.js'
 
@@ -37,7 +38,7 @@ export function historyDates(date,current) {
     .filter(d=>d>='1900-01-01')
 }
 
-export function predict(history, date, productivity) {
+export function predict(history, date, productivity, rules={}) {
   const samples = Array.from({length:24},()=>[])
   for (const row of history) {
     if (row.date < date && weekday(row.date) === weekday(date)) samples[row.hour].push(row)
@@ -48,7 +49,7 @@ export function predict(history, date, productivity) {
     if (!n) return {hour,orders:null,staff:null,n}
     const weighted = recent.reduce((sum,r,i)=>sum+r.orders*(n-i),0)
     const orders = Math.round(weighted/(n*(n+1)/2))
-    return {hour,orders,staff:Math.ceil(orders/productivity),n}
+    return {hour,orders,staff:Math.max(Math.ceil(orders/productivity),rules.minimum ?? 0,rules.leaders ?? 0),n}
   })
   const max = Math.max(...rows.map(r=>r.orders ?? 0))
   return rows.map(r=>({...r,peak:max>0 && r.orders===max}))
@@ -67,10 +68,10 @@ export function forecast(db) {
     const [history,actual,setting] = await Promise.all([
       db.hourlyOrder.findMany({where:{demo,date:{gte:from,lt:end}}}),
       db.hourlyOrder.findMany({where:{demo,date},orderBy:{hour:'asc'}}),
-      db.forecastSetting.findUnique({where:{id:1}})
+      readSettings(db)
     ])
-    const productivity = setting?.productivity ?? 10
-    res.json({current,from,end,actual,productivity,suggestions:historyDates(date,current),rows:predict(history,date,productivity)})
+    const {productivity}=setting
+    res.json({current,from,end,actual,productivity,suggestions:historyDates(date,current),rules:staffing(setting),rows:predict(history,date,productivity,setting)})
   })
   router.put('/history', async (req,res)=>{
     const {date,values} = req.body ?? {}
@@ -83,12 +84,6 @@ export function forecast(db) {
       ...(data.length ? [db.hourlyOrder.createMany({data})] : [])
     ])
     res.json({saved:data.length})
-  })
-  router.put('/productivity', async (req,res)=>{
-    const productivity = req.body?.productivity
-    if (!Number.isInteger(productivity) || productivity<1 || productivity>1000000)
-      return res.status(400).json({error:'Вкажіть ціле число від 1 до 1 000 000.'})
-    res.json(await db.forecastSetting.upsert({where:{id:1},create:{id:1,productivity},update:{productivity}}))
   })
   router.post('/demo', async (req,res)=>{
     const data = demoHistory(today())

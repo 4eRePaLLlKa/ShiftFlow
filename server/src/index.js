@@ -1,3 +1,4 @@
+import { settings } from './settings.js'
 import { analytics } from './analytics.js'
 import { profiles } from './profile.js'
 import { plans } from './plans.js'
@@ -7,13 +8,14 @@ import { staff } from './staff.js'
 import { auth, adminOnly } from './auth.js'
 process.loadEnvFile(new URL('../.env', import.meta.url))
 import express from 'express'
-import { PrismaClient } from '../generated/client-v3/index.js'
+import { PrismaClient } from '../generated/warehouse-v4/index.js'
 import { fileURLToPath } from 'node:url'
 import { withEndTime } from './shift.js'
 
 const db = new PrismaClient()
 const app = express()
 app.use('/api', auth(db, process.env.JWT_SECRET))
+app.use('/api/settings', settings(db))
 app.use('/api/profile', profiles(db))
 app.use('/api/analytics', analytics(db))
 app.use('/api/plans', plans(db))
@@ -22,7 +24,7 @@ app.use('/api/employee', employee(db))
 app.use('/api/employees', staff(db))
 app.get('/api/shifts', adminOnly, async (req, res) => {
   try {
-    const shifts = await db.shiftTemplate.findMany({ orderBy: { id: 'asc' } })
+    const shifts = await db.shiftTemplate.findMany({ where:{active:true,archived:false}, orderBy: { id: 'asc' } })
     res.json(shifts.map(withEndTime))
   } catch (error) {
     console.error(error)

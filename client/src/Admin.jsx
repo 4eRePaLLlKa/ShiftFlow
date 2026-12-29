@@ -1,13 +1,14 @@
+import Settings from './Settings.jsx'
 import Analytics from './Analytics.jsx'
 import Planner from './Planner.jsx'
 import Forecast from './Forecast.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { LayoutDashboard, Users, Clock3, UserPlus, Pencil, Search, X, KeyRound, LogOut, Warehouse, UserCheck, UserMinus, ArrowRight } from 'lucide-react'
 
-import { ChartPie, CalendarDays, ChartColumn, CalendarHeart } from 'lucide-react'
+import { Settings as Gear, ChartPie, CalendarDays, ChartColumn, CalendarHeart } from 'lucide-react'
 import Preferences from './Preferences.jsx'
 
-const pages = [['Огляд', LayoutDashboard], ['Працівники', Users], ['Шаблони змін', Clock3], ['Побажання', CalendarHeart], ['Прогнозування', ChartColumn], ['Графік змін', CalendarDays], ['Аналітика', ChartPie]]
+const pages = [['Огляд', LayoutDashboard], ['Працівники', Users], ['Шаблони змін', Clock3], ['Побажання', CalendarHeart], ['Прогнозування', ChartColumn], ['Графік змін', CalendarDays], ['Аналітика', ChartPie], ['Налаштування', Gear]]
 const primary = 'inline-flex items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-3 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-50'
 const panel = 'rounded-2xl border border-slate-200 bg-white p-5 sm:p-6'
 const field = 'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-teal-600'
@@ -73,6 +74,10 @@ function Metric({ title, count, icon: Icon, color }) {
 }
 
 export default function Admin({ user, change, logout, message, children }) {
+  const [warehouse,setWarehouse]=useState('Склад')
+  useEffect(()=>{
+    fetch('/api/settings').then(r=>r.json()).then(r=>setWarehouse(r.config.name)).catch(()=>{})
+  },[])
   const [page, setPage] = useState(0)
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -121,11 +126,11 @@ export default function Admin({ user, change, logout, message, children }) {
     </aside>
     <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-5 sm:p-9 lg:py-12">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <div><div className="mb-2 text-xs font-semibold uppercase tracking-widest text-teal-700">Склад · 24/7</div>
+        <div><div className="mb-2 text-xs font-semibold uppercase tracking-widest text-teal-700">{warehouse} · 24/7</div>
           <h1 className="text-3xl font-bold tracking-tight">{pages[page][0]}</h1></div>
         {page < 2 && <button className={primary} disabled={!data} onClick={() => setEditor({ person: {} })}><UserPlus size={18}/>Додати працівника</button>}
       </header>
-      {page === 6 ? <Analytics/> : page === 5 ? <Planner/> : page === 4 ? <Forecast/> : page === 3 ? <Preferences/> : page === 2 ? children : error ? <p>{error} <button onClick={load}>Повторити</button></p> : !data ? <p>Завантаження…</p> : page === 0 ? <>
+      {page === 7 ? <Settings onName={setWarehouse}/> : page === 6 ? <Analytics/> : page === 5 ? <Planner/> : page === 4 ? <Forecast/> : page === 3 ? <Preferences/> : page === 2 ? children : error ? <p>{error} <button onClick={load}>Повторити</button></p> : !data ? <p>Завантаження…</p> : page === 0 ? <>
         <div className="grid gap-4 sm:grid-cols-3">
           <Metric title="Усього працівників" count={people.length} icon={Users} color="bg-indigo-50 text-indigo-700"/>
           <Metric title="Активні" count={active.length} icon={UserCheck} color="bg-teal-50 text-teal-700"/>

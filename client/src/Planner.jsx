@@ -55,7 +55,7 @@ function Review({report,cell,close,done,published}) {
         <label className="block">Зміна
           <select className={field} value={value} disabled={saving} onChange={e=>{setCheck(null);setValue(e.target.value)}}>
             <option value="">Вихідний · без зміни</option>
-            {report.templates.map(t=><option key={t.id} value={t.id}>{t.name} · {clock(t.startHour)}–{clock((t.startHour+t.duration)%24)} · {t.duration} год</option>)}
+            {report.templates.filter(t=>t.active || t.id===cell.shift?.templateId).map(t=><option disabled={!t.active} key={t.id} value={t.id}>{t.name} · {clock(t.startHour)}–{clock((t.startHour+t.duration)%24)} · {t.duration} год</option>)}
           </select>
         </label>
         {published && <p>Правка залишиться в чернетці до повторної публікації.</p>}
@@ -139,7 +139,7 @@ function Report({report:r,edit}) {
               return <td key={d} className="text-center"><button disabled={!edit}
                 aria-label={p.name+' · '+d+' число · '+(s?clock(s.start):'Вихідний')}
                 onClick={()=>edit({person:p,day:d,shift:s})}
-                className="w-full rounded-lg enabled:hover:ring-2 enabled:hover:ring-teal-600">{s?<div title={s.issues.join(', ')} className={'rounded-lg p-2 text-xs '+(s.start>=20?'bg-indigo-50 text-indigo-800':'bg-teal-50 text-teal-800')}>
+                className="w-full rounded-lg enabled:hover:ring-2 enabled:hover:ring-teal-600">{s?<div title={s.issues.join(', ')} className={'rounded-lg p-2 text-xs '+((s.start>=20 || s.start<6)?'bg-indigo-50 text-indigo-800':'bg-teal-50 text-teal-800')}>
                 <b>{clock(s.start)}–{clock((s.start+s.duration)%24)}</b>
                 <div>{s.duration} год {s.start+s.duration>=24?'+1':''}{s.issues.length?' *':''}</div>
               </div>:<span className="block rounded-lg bg-slate-100 p-3 text-xs text-slate-500">Вих.</span>}</button></td>
@@ -164,8 +164,6 @@ function Report({report:r,edit}) {
 export default function Planner() {
   const [month,setMonth]=useState(nextMonth)
   const [source,setSource]=useState('manual')
-  const [rest,setRest]=useState(12)
-  const [limit,setLimit]=useState(168)
   const [state,setState]=useState(null)
   const [busy,setBusy]=useState(false)
   const [error,setError]=useState('')
@@ -178,7 +176,7 @@ export default function Planner() {
       if (!live) return
       setState(result)
       if (result.saved) {
-        setSource(result.saved.source); setLimit(result.saved.limit); setRest(result.saved.rest)
+        setSource(result.saved.source)
       }
     }).catch(e=>{if(live) setError(e.message)})
     return ()=>{live=false}
@@ -187,8 +185,8 @@ export default function Planner() {
     if (save && preview.exists && !confirm('Замінити збережену чернетку за '+month+'? Попередні призначення цього місяця буде замінено.')) return
     setBusy(true); setError('')
     try {
-      const result=await request(month,{source,rest:Number(rest),limit:Number(limit),save,token:preview?.token,replace:preview?.exists})
-      if (save) {setState({saved:result.snapshot,exists:true});setPreview(null)}
+      const result=await request(month,{source,save,token:preview?.token,replace:preview?.exists})
+      if (save) {setState({...state,saved:result.snapshot,exists:true});setPreview(null)}
       else setPreview(result)
     } catch(e) {setError(e.message)}
     finally {setBusy(false)}
@@ -200,11 +198,12 @@ export default function Planner() {
         <label className="min-w-0">Місяць<input required type="month" min={monthNow()} max="2099-12" className={field} value={month} onChange={e=>setMonth(e.target.value)}/></label>
         <label>Джерело прогнозу<select disabled={state?.locked} className={field} value={source} onChange={e=>{setPreview(null);setSource(e.target.value)}}>
           <option value="manual">Власні дані</option><option value="demo">Демонстраційні дані</option></select></label>
-        <label>Відпочинок між змінами, год<input disabled={state?.locked} className={field} type="number" required min="1" max="48" value={rest} onChange={e=>{setPreview(null);setRest(e.target.value)}}/></label>
-        <label>Ліміт на місяць, год<input disabled={state?.locked} className={field} type="number" required min="8" max="744" value={limit} onChange={e=>{setPreview(null);setLimit(e.target.value)}}/></label>
+        {state?.settings && <p className="self-end rounded-lg bg-teal-50 p-3 text-teal-950 sm:col-span-2">
+          Для генерації · Відпочинок від {state.settings.rest} год · До {state.settings.limit} год на місяць · До {state.settings.consecutive} днів поспіль
+        </p>}
         <details className="sm:col-span-2 xl:col-span-4 text-slate-600">
           <summary className="cursor-pointer">Як розподіляються зміни?</summary>
-          <p className="mt-2">На кожну годину з попитом потрібен один старший. Решта місць розподіляються по черзі — комплектувальник, пакувальник, комплектувальник, вантажник. Алгоритм добирає зміни на 8 та 12 годин, надаючи перевагу менш завантаженим працівникам і враховуючи їхні побажання. Ліміт і відпочинок обов’язкові. Нічна зміна зараховується до місяця початку.</p>
+          <p className="mt-2">Мінімум працівників — {state?.settings.minimum}, старших — {state?.settings.leaders}. Ваги для комплектувальників, пакувальників і вантажників — {state?.settings.weights.join(' : ')}. Параметри змінюються в налаштуваннях складу. Алгоритм добирає зміни на 8 та 12 годин, надаючи перевагу менш завантаженим працівникам і враховуючи їхні побажання. Ліміт і відпочинок обов’язкові. Нічна зміна зараховується до місяця початку.</p>
         </details>
         <button className={action+' sm:col-span-2 xl:col-span-2'} disabled={!state || state.locked}><WandSparkles size={17}/>{busy?'Обробка…':'Згенерувати графік'}</button>
       </fieldset>
@@ -220,7 +219,7 @@ export default function Planner() {
       </div>
       <Report key={month+preview?.token} report={report} edit={preview || busy ? null : setCell}/>
       {cell && <Review report={report} cell={cell} published={state.locked} close={()=>setCell(null)}
-        done={result=>{setState(result);setCell(null);setError('')}}/>}
+        done={result=>{setState({...state,...result});setCell(null);setError('')}}/>}
     </>}
     {state && !report && !state.locked && <p className="text-slate-600">Виберіть прогноз і сформуйте попередній перегляд. Збережена чернетка буде доступна лише адміністратору.</p>}
   </>

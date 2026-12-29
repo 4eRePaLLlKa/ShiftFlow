@@ -1,10 +1,26 @@
 import { positions } from './staff.js'
 
-// One supervisor, then allocate each remaining place by a repeating role mix.
-export function splitDemand(staff) {
+// Largest remainders distribute integer places without rounding the total up.
+export function splitDemand(staff,rules) {
   if (!staff) return [0,0,0,0]
-  const k = staff-1
-  return [Math.floor(k/2)+k%2, Math.floor((k+2)/4), Math.floor(k/4), 1]
+  const leaders=Math.min(staff,rules?.leaders ?? 1)
+  const k=staff-leaders
+  const weights=rules?.weights ?? [2,1,1]
+  if(weights.join() === '2,1,1') return [Math.ceil(k/2),Math.floor((k+2)/4),Math.floor(k/4),leaders]
+  const total=weights.reduce((a,b)=>a+b)
+  const result=weights.map(w=>Math.floor(k*w/total))
+  const order=[0,1,2].sort((a,b)=>(k*weights[b])%total-(k*weights[a])%total)
+  const leftover=k-result.reduce((a,b)=>a+b)
+  for(let i=0;i<leftover;i++) result[order[i]]++
+  return [...result,leaders]
+}
+
+function exceedsRun(u,day,limit){
+  let count=1
+  for(const step of [-1,1]){
+    for(let d=day+step;u.starts.has(d);d+=step) count++
+  }
+  return count>limit
 }
 
 const zone = new Intl.DateTimeFormat('en-GB',{ timeZone:'Europe/Kyiv',hour:'2-digit',hourCycle:'h23' })
@@ -23,10 +39,10 @@ function elapsedClock(month) {
   }
 }
 
-export function plan({month,demand,employees,templates,rest,limit,fixed}) {
+export function plan({month,demand,employees,templates,rest,limit,fixed,rules,consecutive=31}) {
   const clock = elapsedClock(month)
   const length = demand.length
-  const need = demand.map(splitDemand)
+  const need = demand.map(n=>splitDemand(n,rules))
   const team = []
   const excluded = []
   const shifts = []
@@ -43,23 +59,26 @@ export function plan({month,demand,employees,templates,rest,limit,fixed}) {
     const pref = user.preferences.find(p=>p.month===month)
     const next = user.preferences.find(p=>p.month>month)
     const person = {id:user.id,name,role,hours:0,nights:0,issues:0,days:0}
+    const starts=new Set()
     let last = -Infinity, following = Infinity
     for (const schedule of user.schedules) {
       for (const {day,template:t} of schedule.assignments) {
         if (schedule.month<month) {
           const prevDays = new Date(Date.parse(month+'-01')-86400000).getUTCDate()
+          starts.add(day-prevDays)
           const end = (day-prevDays-1)*24+t.startHour+t.duration
           if (end>=-48) {
             last = Math.max(last,clock(end))
             cover(role,0,end)
           }
         } else {
+          starts.add(length/24+day)
           const start = length+(day-1)*24+t.startHour
           following = Math.min(following,clock(start))
         }
       }
     }
-    team.push({person,pref,next,last,following,booked:[]})
+    team.push({person,pref,next,last,following,starts,booked:[]})
   }
 
   function preferences({pref,next},day,{t,end,night}) {
@@ -81,6 +100,7 @@ export function plan({month,demand,employees,templates,rest,limit,fixed}) {
     p.nights+=Number(night)
     p.days++
     p.issues+=Number(issues.length>0)
+    u.starts.add(day)
     u.booked.push({day,beginAt,endAt})
     shifts.push({userId:p.id,day,templateId:t.id,start:t.startHour,duration:t.duration,issues})
   }
@@ -106,7 +126,7 @@ export function plan({month,demand,employees,templates,rest,limit,fixed}) {
           if (!gain || (priority && gain<t.duration*0.75)) continue
           for (const u of pool) {
             const {person:p,pref,next} = u
-            if (used.has(p.id) || p.hours+t.duration>limit ||
+            if (used.has(p.id) || exceedsRun(u,day,consecutive) || p.hours+t.duration>limit ||
                 beginAt-u.last<rest || u.following-endAt<rest ||
                 u.booked.some(s=>beginAt-s.endAt<rest && s.beginAt-endAt<rest)) continue
             const {issues,off,duration,period} = preferences(u,day,option)
@@ -134,6 +154,7 @@ export function plan({month,demand,employees,templates,rest,limit,fixed}) {
       const slot=interval(day,t)
       const {person:p,booked}=u
       if (booked.some(s=>s.day===day)) reject('На цю дату вже призначено зміну.')
+      if (exceedsRun(u,day,consecutive)) reject(p.name+' · Перевищено ліміт робочих днів поспіль: '+consecutive)
       const hours=p.hours+t.duration
       if (hours>limit) reject(p.name+' · '+hours+' год перевищують місячний ліміт '+limit+' год.')
       const pause=Math.min(slot.beginAt-u.last,u.following-slot.endAt,
@@ -150,7 +171,7 @@ export function plan({month,demand,employees,templates,rest,limit,fixed}) {
     for (let i=0;i<length;i++) {
       if (demand[i]===null) continue
       const missing=need[i][role]
-      required+=splitDemand(demand[i])[role]
+      required+=splitDemand(demand[i],rules)[role]
       surplus+=Math.max(0,-missing)
       if (missing<=0) continue
       shortage+=missing

@@ -1,5 +1,5 @@
 generator client {
-  output = "../generated/client-v3"
+  output = "../generated/warehouse-v4"
   provider = "prisma-client-js"
 }
 datasource db {
@@ -9,7 +9,9 @@ datasource db {
 
 model ShiftTemplate {
   id Int @id @default(autoincrement())
-  name String @unique
+  name String
+  active Boolean @default(true)
+  archived Boolean @default(false)
   assignments Assignment[]
   startHour Int
   duration Int
@@ -74,6 +76,7 @@ model HourlyOrder {
 }
 
 model ForecastSetting {
+  config Json @default("{}")
   id Int @id @default(1)
   productivity Int @default(10)
 }

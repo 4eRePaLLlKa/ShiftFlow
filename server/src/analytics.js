@@ -3,7 +3,7 @@ import { predict, startDate, today } from './forecast.js'
 import { adminOnly } from './auth.js'
 import express from 'express'
 
-export async function monthlyDemand(db,month,source,productivity,current=today()) {
+export async function monthlyDemand(db,month,source,productivity,current=today(),rules={}) {
   const first=month+'-01'
   const days=new Date(Date.UTC(...month.split('-').map(Number),0)).getUTCDate()
   const history=await db.hourlyOrder.findMany({where:{demo:source==='demo',
@@ -12,17 +12,17 @@ export async function monthlyDemand(db,month,source,productivity,current=today()
   for (let day=1;day<=days;day++) {
     const date=month+'-'+String(day).padStart(2,'0')
     const from=startDate(date<current?date:current)
-    const rows=predict(history.filter(r=>r.date>=from),date,productivity)
+    const rows=predict(history.filter(r=>r.date>=from),date,productivity,rules)
     demand.push(...rows.map(r=>r.staff))
   }
   return demand
 }
 
-export function analyze({team,shifts,demand,positions},preferences,prior) {
+export function analyze({team,shifts,demand,positions,rules},preferences,prior) {
   const people=new Map(team.map(({id,name,role})=>[id,{id,name,role,hours:0,night:0,day:0,
     met:0,total:0,starts:new Set(),worked:new Set()}]))
   const prefs=new Map(preferences.map(p=>[p.userId,p]))
-  const hours=demand.map(n=>({need:n===null?null:splitDemand(n),assigned:positions.map(()=>0)}))
+  const hours=demand.map(n=>({need:n===null?null:splitDemand(n,rules),assigned:positions.map(()=>0)}))
   function cover(p,start,end) {
     for(let i=Math.max(0,start);i<Math.min(hours.length,end);i++){
       hours[i].assigned[p.role]++
