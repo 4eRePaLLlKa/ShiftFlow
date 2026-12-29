@@ -1,3 +1,4 @@
+import {notifications} from './notifications.js'
 import { settings } from './settings.js'
 import { analytics } from './analytics.js'
 import { profiles } from './profile.js'
@@ -15,6 +16,7 @@ import { withEndTime } from './shift.js'
 const db = new PrismaClient()
 const app = express()
 app.use('/api', auth(db, process.env.JWT_SECRET))
+app.use('/api/notifications', notifications(db))
 app.use('/api/settings', settings(db))
 app.use('/api/profile', profiles(db))
 app.use('/api/analytics', analytics(db))

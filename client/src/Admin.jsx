@@ -1,3 +1,4 @@
+import Notifications from './Notifications.jsx'
 import Settings from './Settings.jsx'
 import Analytics from './Analytics.jsx'
 import Planner from './Planner.jsx'
@@ -129,6 +130,7 @@ export default function Admin({ user, change, logout, message, children }) {
         <div><div className="mb-2 text-xs font-semibold uppercase tracking-widest text-teal-700">{warehouse} · 24/7</div>
           <h1 className="text-3xl font-bold tracking-tight">{pages[page][0]}</h1></div>
         {page < 2 && <button className={primary} disabled={!data} onClick={() => setEditor({ person: {} })}><UserPlus size={18}/>Додати працівника</button>}
+        <Notifications/>
       </header>
       {page === 7 ? <Settings onName={setWarehouse}/> : page === 6 ? <Analytics/> : page === 5 ? <Planner/> : page === 4 ? <Forecast/> : page === 3 ? <Preferences/> : page === 2 ? children : error ? <p>{error} <button onClick={load}>Повторити</button></p> : !data ? <p>Завантаження…</p> : page === 0 ? <>
         <div className="grid gap-4 sm:grid-cols-3">

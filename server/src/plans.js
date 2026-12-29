@@ -1,3 +1,4 @@
+import {publication,shortage} from './notifications.js'
 import {readSettings,staffing} from './settings.js'
 import express from 'express'
 import { createHash, randomUUID } from 'node:crypto'
@@ -87,6 +88,7 @@ export function plans(db) {
       if (!snapshot.team.length) fail('Спочатку додайте активних працівників із посадами.')
       if (existing.length && req.body.replace!==true) fail('Потрібне підтвердження заміни чернетки.',409)
       snapshot.revision=randomUUID()
+      await shortage(tx,snapshot,(await tx.planReport.findUnique({where:{month}}))?.snapshot)
       await writeSchedules(tx,snapshot,false)
       await tx.planReport.upsert({where:{month},create:{month,snapshot},update:{snapshot}})
       return {snapshot}
@@ -129,6 +131,8 @@ export function plans(db) {
       if (token!==check) fail('Умови змінилися. Перевірте графік ще раз.',409)
       snapshot.revision=randomUUID()
       snapshot.pending=published && action==='edit'
+      await shortage(tx,snapshot,saved)
+      if (action==='publish') await publication(tx,snapshot)
       if (!snapshot.pending) await writeSchedules(tx,snapshot,action==='publish')
       await tx.planReport.update({where:{month},data:{snapshot}})
       return {saved:snapshot,exists:true,locked:published || action==='publish'}

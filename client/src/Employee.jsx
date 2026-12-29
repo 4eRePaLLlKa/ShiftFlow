@@ -1,3 +1,4 @@
+import Notifications from './Notifications.jsx'
 import Exports from './Exports'
 import Profile from './Profile.jsx'
 import { useEffect, useState } from 'react'
@@ -160,6 +161,7 @@ export default function Employee({user, change, logout, message}) {
         <div><p className="mb-2 text-xs font-semibold uppercase tracking-widest text-teal-700">Склад · 24/7</p>
           <h1 className="break-words text-3xl font-bold tracking-tight">{page===0 ? 'Вітаємо'+(fullName?', '+fullName:'')+'!' : pages[page][0]}</h1></div>
         {(page===1 || page===2) && controls}
+        <Notifications/>
       </header>
       {!data ? error ? <p role="alert">{error} <button onClick={()=>go(page,month)}>Повторити</button></p> : <p>Завантаження…</p> :
       page===0 ? <>

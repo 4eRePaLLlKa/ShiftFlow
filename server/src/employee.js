@@ -1,3 +1,5 @@
+import {admins} from './notifications.js'
+import {isDeepStrictEqual} from 'node:util'
 import express from 'express'
 import { withEndTime } from './shift.js'
 
@@ -65,8 +67,15 @@ export function employee(db) {
       return res.status(400).json({error:'Перевірте дати, період та тривалість зміни.'})
     const { daysOff, workDays=[], duration, period, overrides={} } = req.body
     const data = {daysOff:daysOff.sort((a,b)=>a-b), workDays:workDays.sort((a,b)=>a-b), duration, period, overrides}
-    res.json(await db.preference.upsert({where: {userId_month:{userId,month}},
-      create:{userId,month,...data}, update:data, select:columns}))
+    const where={userId_month:{userId,month}}
+    const result=await db.$transaction(async tx=>{
+      const previous=await tx.preference.findUnique({where,select:columns})
+      const saved=await tx.preference.upsert({where,create:{userId,month,...data},update:data,select:columns})
+      if(!isDeepStrictEqual(previous,saved))
+        await admins(tx,`${req.user.fullName || req.user.email} · ${previous?'Оновлено':'Подано'} побажання на ${month}.`)
+      return saved
+    })
+    res.json(result)
   })
   router.use((err, req, res, next) => res.status(500).json({error:'Помилка роботи з базою даних.'}))
   return router

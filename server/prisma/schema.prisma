@@ -31,6 +31,7 @@ model User {
   position String?
   active Boolean @default(true)
   profile EmployeeProfile?
+  notifications Notification[]
   preferences Preference[]
   schedules Schedule[]
   sessionVersion Int @default(0)
@@ -93,4 +94,16 @@ model EmployeeProfile {
   city String?
   phone String?
   photo String?
+}
+
+model Notification {
+  id Int @id @default(autoincrement())
+  userId Int
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message String
+  key String?
+  read Boolean @default(false)
+  createdAt DateTime @default(now())
+  @@unique([userId,key])
+  @@index([userId,id])
 }
