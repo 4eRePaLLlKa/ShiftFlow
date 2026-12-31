@@ -67,7 +67,7 @@ export default function Preferences() {
       </select>
       <button aria-label="Оновити побажання" title="Оновити" className={control} onClick={()=>setRevision(n=>n+1)}><RefreshCw size={18}/></button>
     </div>
-    {error ? <p role="alert">Не вдалося завантажити побажання. Натисніть «Оновити».</p> : !data ? <p>Завантаження…</p> : <>
+    {error ? <p role="alert">Не вдалося завантажити побажання. Натисніть «Оновити».</p> : !data ? <p role="status" className="loading">Завантаження…</p> : <>
       <div className="grid gap-3 md:grid-cols-3">
         <Pair title="Подання побажань" first={['Подали',stats.submitted]} second={['Не подали',stats.missing]}/>
         <Pair title="Бажаний час" first={['День',stats.day]} second={['Ніч',stats.night]}/>

@@ -1,8 +1,9 @@
+import Sidebar from './Sidebar'
 import Notifications from './Notifications.jsx'
 import Exports from './Exports'
 import Profile from './Profile.jsx'
 import { useEffect, useState } from 'react'
-import { Warehouse, LayoutDashboard, CalendarDays, CalendarHeart, UserRound, LogOut, ChevronLeft, ChevronRight, Moon, Sun, ArrowRight } from 'lucide-react'
+import { LayoutDashboard, CalendarDays, CalendarHeart, UserRound, ChevronLeft, ChevronRight, Moon, Sun, ArrowRight } from 'lucide-react'
 
 const pages = [['Огляд', LayoutDashboard], ['Мій графік', CalendarDays], ['Мої побажання', CalendarHeart], ['Мій профіль', UserRound]]
 const panel = 'rounded-2xl border border-slate-200 bg-white p-4 sm:p-6'
@@ -32,9 +33,9 @@ function Choices({label, options, value, choose}) {
   </fieldset>
 }
 
-function Calendar({month, today, shifts, days, workDays, draft, selectedDay, toggle, locked}) {
+function Calendar({month, today, shifts, days, workDays, draft, selectedDay, toggle, locked, inspect}) {
   const offset = (new Date(month + '-01T12:00:00').getDay()+6)%7
-  return <div className="grid grid-cols-7 gap-1 text-center sm:gap-2">
+  return <div className="calendar grid grid-cols-7 gap-1 text-center sm:gap-2">
     {['Пн','Вт','Ср','Чт','Пт','Сб','Нд'].map(d => <span key={d} className="py-2 text-xs font-semibold text-slate-500">{d}</span>)}
     {Array.from({length:countDays(month)},(_,i) => {
       const day = i+1
@@ -48,11 +49,11 @@ function Calendar({month, today, shifts, days, workDays, draft, selectedDay, tog
         night(shift) ? 'bg-indigo-100 text-indigo-900' : 'bg-amber-100 text-amber-900' : 'bg-slate-50'
       const Icon = shift && night(shift) ? Moon : Sun
       return <button key={day} style={i===0 ? {gridColumnStart:offset+1} : undefined}
-        disabled={!toggle || locked || date < today} aria-pressed={toggle ? day===selectedDay : undefined}
+        disabled={toggle ? locked || date < today : !shift} aria-pressed={toggle || shift ? day===selectedDay : undefined}
         aria-label={dateLabel(date)+(shift ? ' '+hours(shift) : selected ? work ? ' · Робочий день '+summary : ' · Вихідний' : '')}
-        onClick={() => toggle(day)} className={'flex min-h-12 flex-col items-center justify-center rounded-lg text-sm enabled:hover:ring-2 enabled:hover:ring-teal-500 sm:min-h-16 '+color+
+        onClick={() => toggle ? toggle(day) : inspect(day)} className={'flex min-h-12 flex-col items-center justify-center rounded-lg text-sm enabled:hover:ring-2 enabled:hover:ring-teal-500 sm:min-h-16 '+color+
         (day===selectedDay ? ' ring-2 ring-slate-900 ring-offset-1' : today===date ? ' ring-2 ring-teal-500' : '')+(toggle && date<today && !selected ? ' opacity-40':'')}>
-        {day}{selected && <small>{summary}</small>}{shift && <span className="flex items-center gap-1 text-xs"><Icon size={12}/>{shift.duration}г</span>}
+        {day}{selected && <small>{summary}</small>}{shift && <span className="flex items-center gap-1 text-xs"><Icon size={12}/>{shift.duration}г</span>}{shift && <small className="hidden text-[11px] md:block">{hours(shift)}</small>}
       </button>
     })}
   </div>
@@ -138,6 +139,7 @@ export default function Employee({user, change, logout, message}) {
     finally {setPending(false)}
   }
   const {fullName,position,shifts,next,today} = data ?? {}
+  const detail=shifts?.find(s=>s.day===selectedDay)
   const monthName = new Date(month+'-01T12:00:00').toLocaleDateString('uk-UA',{month:'long',year:'numeric'})
   const past = month < today?.slice(0,7)
   const controls = <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1 text-sm font-semibold">
@@ -146,39 +148,34 @@ export default function Employee({user, change, logout, message}) {
     <button className="p-2" aria-label="Наступний місяць" onClick={()=>move(1)}><ChevronRight size={18}/></button>
   </div>
   return <div className="min-h-dvh bg-slate-50 text-slate-900 lg:grid lg:grid-cols-[248px_1fr]">
-    <aside className="flex flex-col gap-5 bg-slate-950 p-5 text-white lg:sticky lg:top-0 lg:h-dvh lg:gap-10 lg:py-8">
-      <div className="flex items-center gap-3 px-2 text-2xl font-bold tracking-tight"><Warehouse className="text-teal-300"/><span>Shift<span className="text-teal-300">Flow</span></span></div>
-      <nav className="grid grid-cols-2 gap-1 lg:grid-cols-1">{pages.map(([title,Icon],i) =>
-        <button key={title} aria-current={page===i?'page':undefined} onClick={()=>go(i)}
-          className="flex items-center gap-2 rounded-xl px-2 py-3 text-left text-sm text-slate-300 hover:bg-slate-800 aria-current:bg-teal-300 aria-current:text-slate-950"><Icon size={18}/>{title}</button>)}</nav>
-      <div className="mt-auto flex flex-wrap items-center gap-4 border-t border-slate-700 pt-4 text-sm lg:grid">
-        <div className="mr-auto break-all">{user.email}<p className="text-slate-400">Працівник</p></div>
-        <button className="flex items-center gap-2" onClick={()=>leave() && logout()}><LogOut size={16}/>Вийти з усіх пристроїв</button>{message}
-      </div>
-    </aside>
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-5 sm:p-9 lg:py-12">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <Sidebar pages={pages} page={page} user={user} message={message} go={go} logout={()=>leave() && logout()}/>
+    <main key={page} className="workspace mx-auto w-full min-w-0 max-w-6xl space-y-6 p-4 sm:p-7 lg:py-8">
+      <header className="topbar flex flex-wrap items-center gap-3">
         <div><p className="mb-2 text-xs font-semibold uppercase tracking-widest text-teal-700">Склад · 24/7</p>
           <h1 className="break-words text-3xl font-bold tracking-tight">{page===0 ? 'Вітаємо'+(fullName?', '+fullName:'')+'!' : pages[page][0]}</h1></div>
         {(page===1 || page===2) && controls}
         <Notifications/>
       </header>
-      {!data ? error ? <p role="alert">{error} <button onClick={()=>go(page,month)}>Повторити</button></p> : <p>Завантаження…</p> :
+      {!data ? error ? <p role="alert">{error} <button onClick={()=>go(page,month)}>Повторити</button></p> : <p role="status" className="loading">Завантаження…</p> :
       page===0 ? <>
-        <section className="rounded-2xl bg-teal-900 p-6 text-white sm:p-8">
+        <section className="upcoming rounded-2xl bg-teal-900 p-6 text-white sm:p-8">
           <p className="flex items-center gap-2 text-sm text-teal-200"><CalendarDays size={18}/>Найближча зміна</p>
           <h2 className="my-5 text-2xl font-semibold">{next ? dateLabel(next.date)+' · '+hours(next) : 'Запланованих змін поки немає'}</h2>
-          <button className="flex items-center gap-2 text-sm" onClick={()=>go(1,next?.date.slice(0,7))}>Мій графік <ArrowRight size={16}/></button>
+          {next && <p className="mb-6 flex items-center gap-2 text-sm text-teal-100">{night(next)?<Moon size={18}/>:<Sun size={18}/>}{next.name} · {next.duration} год</p>}
+          <button className="flex w-fit items-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-teal-900" onClick={()=>go(1,next?.date.slice(0,7))}>Мій графік <ArrowRight size={16}/></button>
         </section>
         <h2 className="text-xl font-semibold capitalize">{monthName}</h2>
         <div className="grid gap-3 sm:grid-cols-3">{[['Години',shifts?.reduce((sum,s)=>sum+s.duration,0)],['Зміни',shifts?.length],['Вихідні',shifts && countDays(month)-shifts.length]].map(([name,value]) =>
-          <div key={name} className={panel}><p className="mb-2 text-sm text-slate-600">{name}</p><strong className="text-3xl">{value ?? '—'}</strong></div>)}</div>
+          <div key={name} className={panel+' stat'}><p className="mb-2 text-sm text-slate-600">{name}</p><strong className="text-3xl">{value ?? '—'}</strong></div>)}</div>
         <p className="text-sm text-slate-600">{shifts ? 'Зміни й години враховано за датою початку зміни.' : 'Графік на цей місяць ще не опубліковано.'}</p>
         <button className={primary} onClick={()=>go(2)}><CalendarHeart size={18}/>Мої побажання</button>
       </> : page===1 ? <section className={panel+' space-y-5'}>
         <p className="text-sm text-slate-600">{!shifts ? 'Графік ще не опубліковано.' : !shifts.length ? 'На цей місяць змін немає.' : 'Денні зміни позначено жовтим, нічні — синім. +1 означає завершення наступного дня.'}</p>
         {shifts && <Exports month={month} status="Мій графік" personal={{fullName,position,shifts,owner:data.userId}}/>}
-        <Calendar month={month} today={today} shifts={shifts}/>
+        <Calendar month={month} today={today} shifts={shifts} selectedDay={selectedDay} inspect={day=>selectDay(day===selectedDay?null:day)}/>
+        {detail && <div role="status" className="rounded-xl bg-teal-50 p-4 text-sm text-teal-950">
+          <b>{dateLabel(detail.date)} · {hours(detail)}</b><p>{detail.name} · {detail.duration} год</p>
+        </div>}
         {shifts?.map(s=><div key={s.day} className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
           <b>{dateLabel(s.date)}</b><span>{s.name} · {s.duration} год</span><span>{hours(s)}</span></div>)}
       </section> : page===2 ? <div className="grid gap-5 xl:grid-cols-[1.4fr_1fr]">

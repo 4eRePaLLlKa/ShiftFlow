@@ -83,6 +83,12 @@ function Report({report:r,edit,status}) {
   const [hour,setHour]=useState('')
   const [query,setQuery]=useState('')
   const matches=p=>(role==='' || p.role===Number(role)) && p.name.toLowerCase().includes(query.trim().toLowerCase())
+  const grid=useRef(null)
+  function scrollWeek(direction) {
+    const el=grid.current
+    const days=el.querySelectorAll('th')
+    el.scrollBy({left:direction*(days[8].offsetLeft-days[1].offsetLeft)})
+  }
   const [tab,setTab]=useState(0)
   const [role,setRole]=useState('')
   const [day,setDay]=useState('')
@@ -131,9 +137,13 @@ function Report({report:r,edit,status}) {
       </div>
       {!tab && team.length>0 && <Exports month={r.month} positions={r.positions} team={team} dates={dates} cells={cells} status={status}/>}
       {!tab && <p className="text-sm text-slate-600">{edit?'Натисніть клітинку для редагування.':'Збережіть чернетку для редагування.'} Вих. — немає початку зміни · бірюзові зміни денні, фіолетові нічні · +1 означає наступний день · * позначає відхилення від побажань. Години підсумовано за місяць.</p>}
-      <div className="max-h-[65vh] overflow-auto">
+      {!tab && !day && team.length>0 && <div className="flex justify-between gap-2 text-sm font-semibold text-teal-800">
+        <button className="rounded-lg bg-teal-50 px-3 py-2" onClick={()=>scrollWeek(-1)}>← 7 днів</button>
+        <button className="rounded-lg bg-teal-50 px-3 py-2" onClick={()=>scrollWeek(1)}>7 днів →</button>
+      </div>}
+      <div ref={grid} className="plan-grid max-h-[65vh] overflow-auto">
         {tab===0 && (team.length ? <table className="w-full border-separate border-spacing-1 text-sm">
-          <thead className="sticky top-0 z-20 bg-white"><tr><th className="sticky left-0 bg-white p-2 text-left">Працівник</th>{dates.map(d=><th key={d} className={'min-w-24 py-2 '+([0,6].includes(new Date(r.month+'-'+String(d).padStart(2,'0')).getUTCDay())?'bg-amber-50 text-amber-900':'')}>{d}</th>)}</tr></thead>
+          <thead className="sticky top-0 z-20 bg-white"><tr><th className="sticky left-0 bg-white p-2 text-left">Працівник</th>{dates.map(d=><th key={d} className={'min-w-24 py-2 '+([0,6].includes(new Date(r.month+'-'+String(d).padStart(2,'0')).getUTCDay())?'bg-amber-50 text-amber-900':'')}>{d}<small className="block font-normal uppercase">{new Date(r.month+'-'+String(d).padStart(2,'0')).toLocaleDateString('uk-UA',{weekday:'short',timeZone:'UTC'})}</small></th>)}</tr></thead>
           <tbody>{team.map(p=><tr key={p.id}>
             <td className="sticky left-0 z-10 max-w-48 min-w-36 break-words bg-white py-2 pr-2"><b>{p.name}</b><p className="text-xs text-slate-500">{r.positions[p.role]} · {p.hours} год</p></td>
             {dates.map(d=>{

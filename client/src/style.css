@@ -1,2 +1,54 @@
 @import "tailwindcss";
-button:not(:disabled) { cursor: pointer; }
+
+:root {font-family: "Segoe UI",system-ui,sans-serif; color-scheme:light; font-variant-numeric:tabular-nums}
+body {background:#f5f8fc}
+button:not(:disabled) {cursor:pointer}
+button, input, select, textarea {transition:background-color .16s,color .16s,box-shadow .16s,border-color .16s}
+button:focus-visible,select:focus-visible,input:focus-visible {outline:3px solid #14b8a6;outline-offset:2px}
+button.bg-teal-700 {box-shadow:0 2px 4px #0f766e18}
+button.bg-teal-700:enabled:hover {background:#115e59;box-shadow:0 4px 12px #115e5926}
+button.border:enabled:hover,select:enabled:hover {border-color:#4bb7ac}
+button:enabled:active {filter:brightness(.94)}
+.rail {background:linear-gradient(165deg,#14253f,#0a162b 80%);color:white;flex-direction:column;gap:1rem;padding:1.5rem 1rem;height:100dvh;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#364862 transparent}
+dialog.rail[open] {display:flex;max-height:100dvh;margin:0;width:min(310px,90vw);animation:slide .2s ease-out}
+body:has(dialog[open]) {overflow:hidden}
+.workspace {animation:enter .22s ease-out}
+.workspace .rounded-2xl.bg-white.border {border-color:#e1e8f1;box-shadow:0 2px 5px #1e355006,0 6px 20px #1e355003}
+.topbar>div:first-child {margin-right:auto;min-width:0;flex:1 1 220px;overflow-wrap:anywhere}
+.topbar h1 {font-size:clamp(1.45rem,2.4vw,2rem);line-height:1.2}
+.stat {transition:box-shadow .2s,transform .2s}
+.workspace .stat:hover {transform:translateY(-2px);box-shadow:0 7px 20px #203a5610}
+.upcoming,.profile-cover {background:radial-gradient(circle at 93% 15%,transparent 0 80px,#ffffff14 81px 82px,transparent 83px 124px,#ffffff14 125px 126px,transparent 127px 172px,#ffffff14 173px 174px,transparent 175px),linear-gradient(110deg,#113047,#086f70)}
+.profile-cover h2 {color:white}
+.profile-cover p,.profile-cover span,.profile-cover button.text-red-700 {color:#ccfbf1}
+.profile-cover :is(label,button.border) {background:white;color:#134e4a}
+.workspace table {font-variant-numeric:tabular-nums}
+.workspace th {color:#475569;font-size:.8rem}
+.workspace tbody tr:hover,.person:hover {background:#f6fafa}
+.plan-grid {scrollbar-color:#b0c6cc #eef4f7;scroll-behavior:smooth}
+.plan-grid th:first-child {z-index:2}
+.plan-grid td button {min-height:44px}
+.calendar button {min-width:0;overflow-wrap:anywhere}
+.calendar button.bg-slate-50 {border:1px solid #e9eff5}
+.loading {display:flex;align-items:center;gap:.75rem;color:#475569;padding:1rem 0}
+.loading:before {content:"";width:20px;height:20px;border:2px solid #a8ddd8;border-top-color:#0f766e;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes enter {from {opacity:.6;transform:translateY(5px)}}
+@keyframes slide {from {transform:translateX(-100%)}}
+@keyframes spin {to {transform:rotate(360deg)}}
+@media(max-width:639px){
+  .topbar>div:first-child {flex:1 1 calc(100% - 64px)}
+  .topbar>button[aria-label^="Сповіщення"] {order:-1}
+  .topbar>div:first-child {order:-2}
+  .workspace .stat {padding:.85rem}
+  .stat strong {font-size:1.5rem}
+  .workspace :is(input,select,textarea) {max-width:100%;min-width:0}
+  .workspace .rounded-2xl.border {padding-inline: .9rem}
+  .workspace form.overflow-hidden {padding-inline:0}
+  .plan-grid td.sticky {min-width:110px;max-width:116px;font-size:12px;overflow-wrap:anywhere}
+  .calendar button span {font-size:10px;gap:1px}
+  .calendar small {font-size:10px}
+  .person {gap:.75rem}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}

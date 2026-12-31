@@ -141,7 +141,7 @@ export default function Forecast() {
     </section>}
     {notice && <p role="status" className="text-teal-700">{notice}</p>}
     {error && <p role="alert" className="text-red-700">{error}</p>}
-    {!data ? !error && <p>Завантаження…</p> : history ?
+    {!data ? !error && <p role="status" className="loading">Завантаження…</p> : history ?
       <form className={card+' space-y-5'} onSubmit={event=>{
         event.preventDefault()
         if (data.actual.some((v,i)=>v!=='' && values[i]==='') && !confirm('Видалити значення очищених годин?')) return

@@ -92,9 +92,9 @@ async function read(path) {
   return res.json()
 }
 
-export default function Analytics() {
+export default function Analytics({initialMonth=''}) {
   const [months,setMonths]=useState([])
-  const [month,setMonth]=useState('')
+  const [month,setMonth]=useState(initialMonth)
   const [version,refresh]=useState(0)
   const [data,setData]=useState(null)
   const [error,setError]=useState('')
@@ -118,6 +118,6 @@ export default function Analytics() {
       </select>
       <button className={control+' flex items-center gap-2'} onClick={()=>refresh(v=>v+1)}><RefreshCw size={15}/>Оновити</button>
     </div>
-    {error?<p role="alert">{error}</p>:data===false?<p>Спочатку збережіть чернетку в розділі «Графік змін».</p>:!data?<p>Завантаження…</p>:<Dashboard data={data}/>}
+    {error?<p role="alert">{error}</p>:data===false?<p>Спочатку збережіть чернетку в розділі «Графік змін».</p>:!data?<p role="status" className="loading">Завантаження…</p>:<Dashboard data={data}/>}
   </>
 }

@@ -60,7 +60,7 @@ export default function Settings({onName}) {
     }catch(e){setError(e.message)}
     finally{setBusy(false)}
   }
-  if(!config) return <p>{error || 'Завантаження…'}</p>
+  if(!config) return <p className={error?'':'loading'}>{error || 'Завантаження…'}</p>
   const numeric=([key,title,min,max])=><label key={key}>{title}
     <input required type="number" className={field} min={min} max={max} value={config[key]} onChange={e=>update({[key]:e.target.value})}/></label>
   const total=config.weights.reduce((n,w)=>n+Number(w),0)

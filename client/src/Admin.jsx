@@ -1,10 +1,12 @@
+import Overview from './Overview'
+import Sidebar from './Sidebar'
 import Notifications from './Notifications.jsx'
 import Settings from './Settings.jsx'
 import Analytics from './Analytics.jsx'
 import Planner from './Planner.jsx'
 import Forecast from './Forecast.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { LayoutDashboard, Users, Clock3, UserPlus, Pencil, Search, X, KeyRound, LogOut, Warehouse, UserCheck, UserMinus, ArrowRight } from 'lucide-react'
+import { LayoutDashboard, Users, Clock3, UserPlus, Pencil, Search, X } from 'lucide-react'
 
 import { Settings as Gear, ChartPie, CalendarDays, ChartColumn, CalendarHeart } from 'lucide-react'
 import Preferences from './Preferences.jsx'
@@ -65,15 +67,6 @@ function Editor({ person, status, positions, close, saved }) {
   </dialog>
 }
 
-function Metric({ title, count, icon: Icon, color }) {
-  return <div className={panel}>
-    <div className="flex items-center justify-between gap-2 text-sm text-slate-600">{title}
-      <span className={'rounded-xl p-2 ' + color}><Icon size={20}/></span>
-    </div>
-    <strong className="text-4xl tracking-tight">{count}</strong>
-  </div>
-}
-
 export default function Admin({ user, change, logout, message, children }) {
   const [warehouse,setWarehouse]=useState('Склад')
   useEffect(()=>{
@@ -92,10 +85,11 @@ export default function Admin({ user, change, logout, message, children }) {
   }
   useEffect(() => { load() }, [])
   const people = data?.employees ?? []
-  const active = people.filter(p => p.active)
   const visible = people.filter(p => (filter === 'all' || String(p.active) === filter) &&
     [p.email, p.fullName, p.position].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
-  function navigate(index) {
+  const [analyticsMonth,setAnalyticsMonth]=useState('')
+  function navigate(index,month='') {
+    setAnalyticsMonth(month)
     setPage(index)
     setQuery('')
     setFilter('all')
@@ -109,47 +103,15 @@ export default function Admin({ user, change, logout, message, children }) {
     setEditor(null)
   }
   return <div className="min-h-dvh bg-slate-50 text-slate-900 lg:grid lg:grid-cols-[248px_1fr]">
-    <aside className="flex flex-col gap-5 bg-slate-950 p-5 text-white lg:sticky lg:top-0 lg:h-dvh lg:overflow-y-auto lg:gap-10 lg:py-8">
-      <div className="flex items-center gap-3 px-2 text-2xl font-bold tracking-tight">
-        <Warehouse className="text-teal-300"/><span>Shift<span className="text-teal-300">Flow</span></span>
-      </div>
-      <nav className="flex flex-wrap gap-1 lg:grid">{pages.map(([title, Icon], i) =>
-        <button key={title} onClick={() => navigate(i)} aria-current={i === page ? 'page' : undefined}
-          className="flex items-center gap-2 rounded-xl px-3 py-3 text-sm text-slate-300 hover:bg-slate-800 aria-current:bg-teal-300 aria-current:text-slate-950">
-          <Icon size={18}/>{title}
-        </button>)}</nav>
-      <div className="mt-auto flex flex-wrap items-center gap-4 border-t border-slate-700 pt-4 text-sm lg:grid">
-        <div className="mr-auto break-all">{user.email}<p className="text-slate-400">Адміністратор</p></div>
-        <button className="flex items-center gap-2" onClick={change}><KeyRound size={16}/>Змінити пароль</button>
-        <button className="flex items-center gap-2" onClick={logout}><LogOut size={16}/>Вийти з усіх пристроїв</button>
-        {message}
-      </div>
-    </aside>
-    <main className="mx-auto w-full min-w-0 max-w-6xl space-y-6 p-5 sm:p-9 lg:py-12">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <Sidebar pages={pages} page={page} user={user} message={message} go={navigate} change={change} logout={logout}/>
+    <main key={page} className="workspace mx-auto w-full min-w-0 max-w-6xl space-y-6 p-4 sm:p-7 lg:py-8">
+      <header className="topbar flex flex-wrap items-center gap-3">
         <div><div className="mb-2 text-xs font-semibold uppercase tracking-widest text-teal-700">{warehouse} · 24/7</div>
           <h1 className="text-3xl font-bold tracking-tight">{pages[page][0]}</h1></div>
         {page < 2 && <button className={primary} disabled={!data} onClick={() => setEditor({ person: {} })}><UserPlus size={18}/>Додати працівника</button>}
         <Notifications/>
       </header>
-      {page === 7 ? <Settings onName={setWarehouse}/> : page === 6 ? <Analytics/> : page === 5 ? <Planner/> : page === 4 ? <Forecast/> : page === 3 ? <Preferences/> : page === 2 ? children : error ? <p>{error} <button onClick={load}>Повторити</button></p> : !data ? <p>Завантаження…</p> : page === 0 ? <>
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Metric title="Усього працівників" count={people.length} icon={Users} color="bg-indigo-50 text-indigo-700"/>
-          <Metric title="Активні" count={active.length} icon={UserCheck} color="bg-teal-50 text-teal-700"/>
-          <Metric title="Деактивовані" count={people.length-active.length} icon={UserMinus} color="bg-orange-50 text-orange-700"/>
-        </div>
-        <section className={panel}>
-          <h2 className="text-lg font-semibold">Активні працівники за посадами</h2>
-          {[...data.positions, null].map(p => {
-            const count = active.filter(a => a.position === p).length
-            return <div key={p ?? 'empty'} className="my-5">
-              <div className="mb-2 flex justify-between text-sm">{p ?? 'Без посади'}<b>{count}</b></div>
-              <div className="h-2 rounded bg-slate-100"><div className="h-full rounded bg-teal-600" style={{width: 100*count/(active.length || 1)+'%'}}/></div>
-            </div>
-          })}
-          <button onClick={() => navigate(1)} className="flex items-center gap-2 text-sm font-semibold text-teal-700">Усі працівники <ArrowRight size={16}/></button>
-        </section>
-      </> : <section className={panel}>
+      {page === 7 ? <Settings onName={setWarehouse}/> : page === 6 ? <Analytics initialMonth={analyticsMonth}/> : page === 5 ? <Planner/> : page === 4 ? <Forecast/> : page === 3 ? <Preferences/> : page === 2 ? children : error ? <p>{error} <button onClick={load}>Повторити</button></p> : !data ? <p role="status" className="loading">Завантаження…</p> : page === 0 ? <Overview people={people} positions={data.positions} navigate={navigate}/> : <section className={panel}>
         {notice && <p role="status" className="mb-4 break-all text-teal-700">{notice}</p>}
         <div className="flex flex-wrap gap-3 pb-5">
           <label className="flex min-w-0 flex-auto items-center gap-2 rounded-lg border border-slate-300 px-3 py-2">
@@ -160,10 +122,11 @@ export default function Admin({ user, change, logout, message, children }) {
           </select>
         </div>
         {!visible.length && <p>Працівників не знайдено.</p>}
-        {visible.map(p => <div key={p.id} className="flex flex-wrap items-center gap-4 border-t border-slate-100 py-5 text-sm">
+        {visible.map(p => <div key={p.id} className="person flex flex-wrap items-center gap-4 border-t border-slate-100 py-5 text-sm">
+          <span className="grid size-10 place-items-center rounded-full bg-teal-50 font-bold uppercase text-teal-800">{(p.fullName||p.email)[0]}</span>
           <div className="min-w-0 flex-[1_1_190px] break-words"><b>{p.fullName || 'ПІБ не вказано'}</b><p className="break-all text-slate-500">{p.email}</p></div>
           <span className="flex-[1_1_150px]">{p.position || 'Без посади'}</span>
-          <span className={p.active ? 'text-teal-700' : 'text-slate-500'}>{p.active ? 'Активний' : 'Деактивований'}</span>
+          <span className={p.active ? 'rounded-full bg-teal-50 px-3 py-1 text-teal-800' : 'rounded-full bg-slate-100 px-3 py-1 text-slate-600'}>{p.active ? 'Активний' : 'Деактивований'}</span>
           <button className="flex items-center gap-1" onClick={() => setEditor({person:p})}><Pencil size={15}/>Редагувати</button>
           <button className={p.active ? 'text-red-700' : 'text-teal-700'} onClick={() => setEditor({person:p,status:true})}>{p.active ? 'Деактивувати' : 'Активувати'}</button>
         </div>)}
